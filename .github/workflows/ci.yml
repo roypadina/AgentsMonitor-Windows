@@ -1,27 +1,22 @@
-name: Windows
+name: CI
 
 on:
   push:
     branches: [main]
-    paths: ["windows/**", "vectors/**", "external/**", ".github/workflows/windows.yml"]
   pull_request:
     branches: [main]
-    paths: ["windows/**", "vectors/**", "external/**", ".github/workflows/windows.yml"]
 
 permissions:
   contents: read
 
 jobs:
-  windows:
-    name: Build and test (Windows)
+  build:
+    name: Build and test
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: windows
     steps:
       - uses: actions/checkout@v7
         with:
-          submodules: true  # external/PadinaDesignSystem: the look
+          submodules: true  # the look, and the Mac repo with the shared test files
 
       - uses: actions/setup-dotnet@v6
         with:

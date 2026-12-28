@@ -17,7 +17,7 @@ namespace AgentsMonitor.App;
 internal sealed class Shell : IAlertChannels
 {
     private const string ShownKey = "didShowPanel";
-    private static readonly Uri Repository = new("https://github.com/roypadina/AgentsMonitor");
+    private static readonly Uri Repository = new("https://github.com/roypadina/AgentsMonitor-Windows");
 
     private readonly ShellKeys names;
     private readonly Log log;

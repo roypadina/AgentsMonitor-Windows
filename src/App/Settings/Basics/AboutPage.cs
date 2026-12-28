@@ -9,7 +9,7 @@ namespace AgentsMonitor.App;
 
 internal static class AboutPage
 {
-    private static readonly Uri Source = new("https://github.com/roypadina/AgentsMonitor");
+    private static readonly Uri Source = new("https://github.com/roypadina/AgentsMonitor-Windows");
 
     public static UIElement Build(AppStore store, Shell shell)
     {

@@ -6,6 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Agy/**;bin/**;obj/**" />
-    <Content Include="../../../vectors/scenes.json" Link="scenes.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../external/AgentsMonitor/vectors/scenes.json" Link="scenes.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

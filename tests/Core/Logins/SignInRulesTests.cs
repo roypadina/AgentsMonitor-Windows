@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace AgentsMonitor.Tests.Logins;
 
-/// <summary>The rules of windows/PORTING.md and plan section 4 as tests.</summary>
+/// <summary>The rules of PORTING.md and plan section 4 as tests.</summary>
 public sealed class SignInRulesTests : IDisposable
 {
     private readonly List<IDisposable> open = [];
@@ -23,7 +23,7 @@ public sealed class SignInRulesTests : IDisposable
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
             if (File.Exists(Path.Combine(dir.FullName, "AgentsMonitor.slnx"))) return Path.Combine(dir.FullName, "src");
-        throw new InvalidOperationException("HARNESS: windows/src not found");
+        throw new InvalidOperationException("HARNESS: src not found");
     }
 
     private static (string Name, string Text)[] Sources()

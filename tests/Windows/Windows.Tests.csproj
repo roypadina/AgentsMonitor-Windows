@@ -18,6 +18,6 @@
     <ProjectReference Include="../Support/Support.csproj" />
     <!-- The tests start this stand-in as claude.exe: build it with them, do not link it. -->
     <ProjectReference Include="../FakeClaude/FakeClaude.csproj" ReferenceOutputAssembly="false" />
-    <Content Include="../../../vectors/**/*.json" LinkBase="vectors" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../external/AgentsMonitor/vectors/**/*.json" LinkBase="vectors" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -1,8 +1,8 @@
 # Install on a Windows PC
 
-For one user, no administrator. On the Mac (or any computer with the .NET 10 SDK):
+For one user, no administrator. From the root of the Windows repo, with the submodules checked out and the .NET 10 SDK installed:
 
-    windows/build.sh <out folder>
+    ./build.sh <out folder>
 
 Copy that folder and this `install` folder to the PC, then in Windows PowerShell:
 

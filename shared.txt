@@ -1,0 +1,3 @@
+# Files the tests read from the Mac repo. The Twin workflow is red when they changed there after the pinned commit.
+vectors
+AgentsMonitorKit/Tests/AgentsMonitorKitTests/Fixtures

@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace AgentsMonitor.Tests.Vectors;
 
-/// <summary>The table of `windows/PORTING.md`, section "Words": the vectors hold the Mac's words.</summary>
+/// <summary>The table of `PORTING.md`, section "Words": the vectors hold the Mac's words.</summary>
 internal static class WindowsWords
 {
     private static readonly (string Mac, string Windows)[] Table =

@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <!-- One version for both apps: Config/Shared.xcconfig. -->
+    <!-- The first two numbers: what the Mac app of that version can do. The last one is free here. -->
     <Version>1.25.1</Version>
     <Company>Roy Padina</Company>
     <Product>Agents Monitor</Product>

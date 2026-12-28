@@ -1,6 +1,6 @@
 # The Windows app: rules
 
-The Windows app is a second app in C# that behaves and looks like the Mac app. The Swift code is the reference: same numbers, same states, same words, same stored JSON. `vectors/` holds what the Swift code does; the C# tests read it.
+The Windows app is a second app in C# that behaves and looks like the Mac app. The Swift code is the reference: same numbers, same states, same words, same stored JSON. `external/AgentsMonitor/vectors/` holds what the Swift code does; the C# tests read it.
 
 ## Shape
 

@@ -44,7 +44,7 @@ if ($QuitOnly) { return }
 Set-Location -LiteralPath $env:TEMP
 [Environment]::CurrentDirectory = $env:TEMP
 
-# Names as in the app: windows/src/Platform/Shell.
+# Names as in the app: src/Platform/Shell.
 $appName = 'Agents Monitor'
 $appId = 'RoyPadina.AgentsMonitor'
 
