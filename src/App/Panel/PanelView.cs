@@ -54,9 +54,7 @@ internal sealed class PanelView : ContentControl
         var header = new Live<HeaderWords>(store, ReadHeader, BuildHeader);
         var body = new Live<bool>(store, () => store.Accounts.Count == 0 && !store.ShowsMoreEntry,
             empty => empty ? Empty() : MainCards());
-        var banner = state.FirstStart ? new PDBanner("Agents Monitor is in the tray. If you don’t see it, look under Show hidden icons.",
-            PDGlyph.Info, PDRole.News).Margin(Edge, 12, Edge) : null;
-        return Fill(Scroll(body, 700), top: V(0, header, banner));
+        return Fill(Scroll(body, 700), top: header);
     }
 
     private UIElement MainCards()
@@ -96,7 +94,8 @@ internal sealed class PanelView : ContentControl
             words.Problem ? "Try again (Ctrl+R)" : "Refresh (Ctrl+R)", () =>
             [
                 new("Settings…", () => shell.OpenSettings(), "Ctrl+,"), new("About", shell.About), null,
-                new("Report a Bug…", shell.ReportBug), null, new("Quit", shell.Quit, "Ctrl+Q")
+                new("Report a Bug…", shell.ReportBug), new("Request a Feature…", shell.RequestFeature),
+                new("Support on Ko-fi ☕", shell.Support), null, new("Quit", shell.Quit, "Ctrl+Q")
             ], words.Tip);
         if (header.Child is DockPanel layout)
         {
@@ -109,7 +108,7 @@ internal sealed class PanelView : ContentControl
             if (layout.Children.OfType<PDButton>().SingleOrDefault() is { } menu)
             {
                 menu.TabIndex = 1;
-                menu.Named("More: Settings, About, Report a Bug, Quit").Tip("Settings, About, Report a Bug, Quit");
+                menu.Named("More: Settings, About, Report a Bug, Request a Feature, Support, Quit").Tip("Settings, About, Report a Bug, Request a Feature, Support, Quit");
             }
         }
         return header;

@@ -64,6 +64,9 @@ public sealed partial class AppStore : IAccountList
 
     public event Action? Changed;
     public Action<Seq<Alert>, Account>? OnAlerts { get; set; }
+    /// <summary>A round of checks brought at least one account's numbers; once per round.</summary>
+    public Action? OnChecked { get; set; }
+    private bool countedCheck;
     /// <summary>An error nobody expected. The store goes on; the app writes it down.</summary>
     public Action<Exception>? OnFault { get; set; }
     /// <summary>The saved state could not be read for half a minute. The store goes on trying.</summary>
@@ -392,6 +395,7 @@ public sealed partial class AppStore : IAccountList
             long spendVersion = anthropicVersion;
             TrimHistory(now);
             var requests = new List<Task<(Guid Id, long Version, AccountState State)>>();
+            countedCheck = false;
             foreach (var account in Accounts)
             {
                 long version = Version(account.Id);
@@ -516,7 +520,22 @@ public sealed partial class AppStore : IAccountList
             Announce(alerts, account);
         }
         if (samples.Count > 0) _ = BestEffort(files.Enqueue(() => usageHistory.Append(samples)));
+        if (countedCheck || !results.Any(r => r.State is AccountState.Ok)) return;
+        countedCheck = true;
+        OnChecked?.Invoke();
     }
+
+    /// <summary>Some account spent extra usage today: no support card on a day that already cost money.</summary>
+    public bool SpentExtraUsageToday(DateTimeOffset now) =>
+        Accounts.Any(a => Burn.ExtraUsagePerDay(History.GetValueOrDefault(a.Id) ?? [], 1, now, TimeZoneInfo.Local).FirstOrDefault() > 0);
+
+    /// <summary>Every account has fresh numbers, all under the warning threshold: the moment for a card, never one next to a limit or an error.</summary>
+    public bool IsCalm =>
+        OpenRouterState is not (OpenRouterState.Stale or OpenRouterState.Failed) &&
+        !(OpenRouterState is OpenRouterState.Ok { Snapshot: var keys } && (keys.ManagementError is not null || keys.Keys.Any(k => k.Error is not null))) &&
+        AnthropicSpend is not AnthropicSpendState.Failed &&
+        Accounts.Count > 0 && Accounts.All(a => States.GetValueOrDefault(a.Id) is AccountState.Ok { Snapshot: var s } &&
+            s.WorstPercent < Settings.Thresholds.Warning && s.WorstSeverity == Severity.Normal);
 
     private void Announce(Seq<Alert> alerts, Account account)
     {

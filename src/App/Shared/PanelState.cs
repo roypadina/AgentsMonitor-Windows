@@ -18,9 +18,6 @@ internal sealed class PanelState
     private ImmutableHashSet<string> openKeys = [];
     private ImmutableHashSet<PanelSection> openSections = [];
 
-    /// <summary>The very first start: the panel opened by itself and says where the app lives.</summary>
-    public bool FirstStart { get; init; }
-
     public event Action? Changed;
 
     public PanelPage Page { get => page; set => Set(ref page, value); }

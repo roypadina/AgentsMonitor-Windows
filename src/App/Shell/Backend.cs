@@ -38,7 +38,25 @@ internal sealed class Backend : IDisposable
     }
 
     /// <summary>One per sheet, as on the Mac. It goes on when its sheet is closed.</summary>
-    public SignInFlow NewSignInFlow() => new(signIn, Credentials, Store, questions);
+    public SignInFlow NewSignInFlow()
+    {
+        flows.RemoveAll(flow => !flow.Running);
+        var made = new SignInFlow(signIn, Credentials, Store, questions);
+        flows.Add(made);
+        return made;
+    }
+
+    private readonly List<SignInFlow> flows = [];
+
+    /// <summary>What an update would interrupt now, for the user; null: nothing. A login being renewed or fetched exists only once.</summary>
+    public string? BusyWith => flows.Any(flow => flow.Running) ? "a sign-in is running in your browser" : Credentials.Renewing ? "a login is being renewed" : null;
+
+    /// <summary>Saves what is there and lets a renewal end. The app can go on afterwards.</summary>
+    public async Task Settle(CancellationToken stop)
+    {
+        await Credentials.Finish().WaitAsync(stop);
+        await Store.Save().WaitAsync(stop);
+    }
 
     public Task SweepLeftovers() => Task.Run(() => signIn.SweepLeftovers());
 

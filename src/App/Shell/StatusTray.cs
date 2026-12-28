@@ -1,6 +1,7 @@
 using System.Windows;
 using AgentsMonitor.Platform;
 using PadinaDesign;
+using PadinaKit;
 
 namespace AgentsMonitor.App;
 
@@ -34,9 +35,15 @@ internal sealed class StatusTray : IDisposable
 
     public static PDMenuEntry?[] Menu(Shell shell) =>
     [
+        .. shell.Kit.Cards.Entries() is { Count: > 0 } answers ? (PDMenuEntry?[])[.. answers, null] : [],
+        UpdateMenu.Entry(shell.Kit.Updater),
+        null,
         new("Settings…", () => shell.OpenSettings(), "Ctrl+,"),
         new("About Agents Monitor", shell.About),
         new("Report a Bug…", shell.ReportBug),
+        new("Request a Feature…", shell.RequestFeature),
+        new("Support on Ko-fi ☕", shell.Support),
+        .. shell.Kit.Guide.MenuEntries(),
         null,
         new("Quit Agents Monitor", shell.Quit, "Ctrl+Q"),
     ];

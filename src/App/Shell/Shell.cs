@@ -16,8 +16,8 @@ namespace AgentsMonitor.App;
 /// </summary>
 internal sealed class Shell : IAlertChannels
 {
-    private const string ShownKey = "didShowPanel";
-    private static readonly Uri Repository = new("https://github.com/roypadina/AgentsMonitor-Windows");
+    /// <summary>`didShowPanel` is from before the Welcome window: whoever has it ran the app before.</summary>
+    private const string WelcomeKey = "didShowWelcome", OldShownKey = "didShowPanel";
 
     private readonly ShellKeys names;
     private readonly Log log;
@@ -38,6 +38,7 @@ internal sealed class Shell : IAlertChannels
         Alerts = new(() => Store.Settings, this, backend.Ntfy, e => log.Error("alert", e));
         StartWithWindows = new(keys: StartOptions.SignInNames(backend.Home, names));
         Popups = new(Store, this);
+        Kit = new(this);
     }
 
     /// <summary>The parts behind the store: sign-ins, secrets, folders.</summary>
@@ -46,6 +47,10 @@ internal sealed class Shell : IAlertChannels
     /// <summary>The time for every countdown on the screen.</summary>
     public TimeProvider Clock => Backend.Clock;
     public Popups Popups { get; }
+    /// <summary>Updates, guide, reports, cards and usage data.</summary>
+    public KitParts Kit { get; }
+    /// <summary>The panel or a window of ours is on the screen: nothing opens by itself now.</summary>
+    public bool ShowsWindow => panel is not null || Application.Current?.Windows.OfType<PDWindow>().Any(w => w.IsVisible) == true;
     /// <summary>Sends an alert to the channels its account has on (Send Test Alert too).</summary>
     public AlertDelivery Alerts { get; }
     public StartWithWindows StartWithWindows { get; }
@@ -54,17 +59,20 @@ internal sealed class Shell : IAlertChannels
 
     // Start and end
 
-    /// <param name="silent">Windows started the app at sign-in: nothing opens.</param>
-    public async Task Begin(bool silent)
+    /// <summary>Opens after a start by Windows at sign-in, or by an update in the background, show nothing.</summary>
+    /// <param name="silent">Such a start: nothing opens.</param>
+    /// <param name="outcome">What the setup says about an update.</param>
+    public async Task Begin(bool silent, PadinaKit.UpdateOutcome? outcome = null)
     {
         tray = new(Store, this, TogglePanel);
         if (silent) _ = ShowIconAgain();
         Store.OnAlerts = (alerts, account) =>
         {
             var allowed = alerts.Where(Store.Settings.Allows).ToSeq();
-            if (allowed.Count > 0) Alerts.Deliver(allowed, account);
+            if (allowed.Count > 0) Kit.Alerted(Alerts.Deliver(allowed, account));
         };
         Notifications.Clicked += OpenPanel;
+        Store.OnChecked = Kit.Checked;
         Store.OnFault = e => log.Error("store", e);
         Store.OnBlocked = () => MessageBox.Show($"Agents Monitor can't read its saved accounts yet. Another program may be using the files, or the disk is full:\n\n{Backend.Home.Data}\n\nIt goes on trying.",
             names.AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -78,9 +86,15 @@ internal sealed class Shell : IAlertChannels
         ready = true;
         // Posted: a window that can't be drawn then ends in the log, not this start and every later one.
         if (whenReady is { } wanted) _ = Dispatcher.CurrentDispatcher.BeginInvoke(wanted);
-        // Windows hides new tray icons, so the first time the panel shows itself.
-        else if (!silent && Json.Bool(Kept(ShownKey)) != true) _ = Dispatcher.CurrentDispatcher.BeginInvoke(() => ShowPanel(firstStart: true));
-        if (!silent) Keep(ShownKey, true);
+        // A start at sign-in must not use up the Welcome window.
+        var welcomed = Json.Bool(Kept(WelcomeKey)) == true;
+        var ranBefore = welcomed || Json.Bool(Kept(OldShownKey)) == true;
+        if (!silent && !welcomed)
+        {
+            Keep(WelcomeKey, true);
+            _ = Dispatcher.CurrentDispatcher.BeginInvoke(() => WelcomeWindow.Show(this));
+        }
+        Kit.Begin(outcome, ranBefore, silent);  // the guide waits for Welcome
     }
 
     /// <summary>The icon and the windows go at once; the program ends when everything is saved.</summary>
@@ -124,6 +138,7 @@ internal sealed class Shell : IAlertChannels
         Ending?.Invoke();
         ClosePanel();
         Popups.CloseAll();
+        Kit.Dispose();
         settings?.Close();
         // Also a sheet that was opened from the panel. What the quit itself has to say comes after this.
         foreach (var open in Application.Current?.Windows.OfType<PDWindow>().Where(w => w.IsVisible).ToArray() ?? []) open.Close();
@@ -143,8 +158,10 @@ internal sealed class Shell : IAlertChannels
     {
         if (!Ready(() => OpenSettings(page))) return;
         ClosePanel();
+        Kit.MakeWay();
         if (settings is null)
         {
+            Kit.Usage.Count(PadinaKit.UsageCounter.SettingsOpened);
             settings = new(Store, this);
             settings.Closed += (_, _) => settings = null;
         }
@@ -167,11 +184,37 @@ internal sealed class Shell : IAlertChannels
         SignInAgainSheet.Show(Store, this, accountId);
     }
 
-    public void ReportBug() => OpenAddress(new(Repository + "/issues"));
+    public void ReportBug() => Report(PadinaKit.FeedbackKind.Bug);
+    public void RequestFeature() => Report(PadinaKit.FeedbackKind.Feature);
+
+    private void Report(PadinaKit.FeedbackKind kind)
+    {
+        ClosePanel();
+        Kit.MakeWay();
+        Kit.Cards.Report.Show(kind);
+    }
+
+    public void Support()
+    {
+        ClosePanel();
+        Kit.MakeWay();
+        Kit.Cards.OpenTip();
+    }
+
+    public bool StartsWithWindows
+    {
+        get
+        {
+            try { return StartWithWindows.State == SignInStart.On; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return false; }
+        }
+    }
+
     public void About() => OpenSettings("About");
 
     public async void Refresh()
     {
+        Kit.Usage.Count("refreshes");
         await Store.Refresh();
         await Store.RefreshAnthropicSpendNow();
     }
@@ -213,19 +256,23 @@ internal sealed class Shell : IAlertChannels
 
     private void OpenPanel()
     {
-        if (Ready(OpenPanel)) ShowPanel(firstStart: false);
+        if (Ready(OpenPanel)) ShowPanel();
     }
 
-    private void ShowPanel(bool firstStart)
+    private void ShowPanel()
     {
         ClosePanel();
+        Kit.MakeWay();
+        Kit.Usage.Count("popoverOpened");
+        var opened = System.Diagnostics.Stopwatch.StartNew();
         // The cards take 700 at most, as on the Mac, and scroll; the rest is the header's.
-        var window = panel = new PDPanelWindow(Store.Settings.Look.PopoverWidth, 860) { Fits = true, Content = new PanelView(Store, this, new PanelState { FirstStart = firstStart }) };
+        var window = panel = new PDPanelWindow(Store.Settings.Look.PopoverWidth, 860) { Fits = true, Content = new PanelView(Store, this, new PanelState()) };
         Shortcuts(window);
         window.Closed += (_, _) =>
         {
             tray?.PanelClosed();
             if (panel == window) panel = null;
+            Kit.PanelClosed(opened.Elapsed);
         };
         window.ShowAtTray();
     }

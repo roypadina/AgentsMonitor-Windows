@@ -27,6 +27,13 @@ internal static class Program
         try { options = StartOptions.Read(args, DebugBuild); }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return Refuse(e.Message, 2); }
 
+        if (options.Order == "--quit")
+        {
+            SecondStart.Tell(TimeSpan.Zero, StartOptions.QuitNames(StartOptions.Names(options.Home)));
+            return 0;
+        }
+        if (options.Order == "--cleanup") return Cleanup.Run(options.Home);
+
         InstanceLock? only;
         try { only = InstanceLock.TryTake(options.Home); }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { return Refuse($"Agents Monitor can't write to its folder {options.Home.Data}.", 1); }
@@ -34,6 +41,7 @@ internal static class Program
         if (only is null)
         {
             if (options.AtSignIn) return 0;
+            if (options.Order == "--install-update") return SecondStart.Tell(TimeSpan.FromSeconds(10), StartOptions.UpdateNames(names)) ? 0 : 1;
             // The running copy opens Settings. One that is just ending may take a minute to save a login: then this start takes its place.
             var patience = System.Diagnostics.Stopwatch.StartNew();
             while (!SecondStart.Tell(TimeSpan.FromSeconds(1), names))
@@ -72,7 +80,8 @@ internal static class Program
                 PDLook.Start(app, Name, icon: AppIcon.Picture());
                 shell = new(new Backend(options.Home, options.Endpoints, new DpapiSecretStore(options.Home), new Questions(), TimeProvider.System, log), log);
                 shell.Ending += again.Dispose;
-                await shell.Begin(silent: options.AtSignIn);
+                await shell.Begin(silent: options.AtSignIn, options.Outcome);
+                if (options.Order == "--install-update") shell.Kit.InstallUpdate();
             }
             catch (Exception e)
             {
@@ -84,6 +93,7 @@ internal static class Program
             }
         };
         using var quit = new SecondStart(() => shell?.Quit(), StartOptions.QuitNames(names));
+        using var update = new SecondStart(() => shell?.Kit.InstallUpdate(), StartOptions.UpdateNames(names));
         return app.Run();
     }
 

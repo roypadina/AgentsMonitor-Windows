@@ -202,6 +202,9 @@ public sealed class CredentialStore(ClaudeProfiles profiles, ISecretStore secret
         finally { o.Gate.Release(); }
     });
 
+    /// <summary>An own login is being renewed, replaced or removed right now, or its new one waits to be saved.</summary>
+    public bool Renewing => own.Values.Any(o => o.Gate.CurrentCount == 0 || o.Unsaved is not null);
+
     /// <summary>Ends when no renewal is under way, after one more try to save what could not be saved. Quitting waits for it: a renewal cut short can cost the login.</summary>
     public Task Finish() => Task.Run(() => Task.WhenAll(own.Select(async p =>
     {
