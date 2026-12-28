@@ -23,8 +23,10 @@ dotnet test --project tests/Windows --no-build
 dotnet run --project tests/Headless --no-build
 ```
 
-Core tests also run on other systems with the .NET 10 SDK. See
-[install/README.md](install/README.md) to publish and install a build.
+Core tests also run on other systems with the .NET 10 SDK.
+Building the installer requires Windows and PowerShell 7.2 or later. See [Build from source](README.md#build-from-source).
+The **Windows app** workflow builds the setup and exercises a real update. Run **Test build** by hand to make an
+installer artifact for testing on a PC with a throwaway update key.
 
 ## Layout
 
@@ -32,8 +34,9 @@ Core tests also run on other systems with the .NET 10 SDK. See
 - `src/Platform` handles Windows integration, including secrets and notifications.
 - `src/App` is the WPF tray app, panel, Settings and pop-ups.
 - `tests/Core` covers app logic and shared test files. `tests/Windows` covers Windows integration and WPF. `tests/Headless` exercises the store, clients and sign-ins against a stand-in server.
-- `external/AgentsMonitor` provides the shared test files from the Mac repo. `external/PadinaDesignSystem` provides the WPF controls.
-- `install` contains the install and uninstall scripts. The version lives in `Directory.Build.props`.
+- `external/AgentsMonitor` provides the shared test files from the Mac repo. `external/PadinaDesignSystem` provides the WPF controls and the shared kit.
+- `publish.ps1` builds the program files. `setup.iss` configures the installer. The version lives in `Directory.Build.props`.
+- `src/App/Assets/make-icon.py` rebuilds the Windows icon from the Mac app's icon. Run it on a Mac.
 
 ## Workflow
 

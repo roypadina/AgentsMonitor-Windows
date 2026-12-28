@@ -67,7 +67,11 @@ The vectors hold the Mac's words; `tests/Core/Vectors/WindowsWords.cs` maps them
 - Removing an account: Enter means Cancel for an own login; on the Mac, Return does nothing there.
 - An ntfy token is not sent over http to a server outside the user's network (macOS blocks such requests by itself).
 - A refresh token the server refused is not sent again; the Mac asks once per check.
+- Software Update has a group in General settings.
+- About is one Settings page; the Mac has a page and a window.
 
 ## Not on Windows
 
-Guide, What's New, Welcome window, support card, feedback form, usage data, in-app updates: not yet. Settings from before the app's old name, folders inside WSL: not at all. An old setting stays in the Mac's preferences for a downgrade; there is no older Windows version, so here it goes with the next save.
+- In-app What's New pages start with the second Windows version.
+- Importing settings from before the Mac app's old name.
+- Using profile folders inside WSL.

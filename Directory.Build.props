@@ -12,4 +12,7 @@
     <Product>Agents Monitor</Product>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'Windows.Tests'">
+    <Content Include="$(MSBuildThisFileDirectory)setup.iss" Link="setup.iss" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

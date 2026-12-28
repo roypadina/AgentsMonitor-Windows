@@ -1,6 +1,7 @@
 using System.IO;
 using AgentsMonitor.App;
 using AgentsMonitor.Platform;
+using PadinaKit;
 
 namespace AgentsMonitor.Tests;
 
@@ -40,6 +41,36 @@ public sealed class StartTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => StartOptions.Read(["--home", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)], debugBuild: true));
     }
 
+    [Theory]
+    [InlineData("--quit")]
+    [InlineData("--cleanup")]
+    [InlineData("--install-update")]
+    public void SetupOrdersReachTheApp(string order)
+    {
+        var options = StartOptions.Read(["--home", dirs.New(), order], debugBuild: true);
+        Assert.Equal(order, options.Order);
+    }
+
+    [Fact]
+    public void BackgroundStartsLikeWindowsSignIn()
+    {
+        var options = StartOptions.Read(["--home", dirs.New(), "--background"], debugBuild: true);
+        Assert.True(options.AtSignIn);
+        Assert.Null(options.Order);
+    }
+
+    [Theory]
+    [InlineData("--updated-from", false)]
+    [InlineData("--update-failed", true)]
+    public void SetupTellsTheAppTheUpdateOutcome(string argument, bool failed)
+    {
+        var home = dirs.New();
+        var options = StartOptions.Read(["--home", home, "--background", argument, "1.2.3"], debugBuild: true);
+        Assert.True(options.AtSignIn);
+        Assert.Equal(new UpdateOutcome("1.2.3", failed), options.Outcome);
+        Assert.Throws<ArgumentException>(() => StartOptions.Read(["--home", home, argument], debugBuild: true));
+    }
+
     [Fact]
     public void ACopyOnAMadeUpHomeHasItsOwnNames()
     {
@@ -48,9 +79,40 @@ public sealed class StartTests : IDisposable
         Assert.NotEqual(ShellKeys.Real.AppId, one.AppId);
         Assert.NotEqual(ShellKeys.Real.ClickClass, one.ClickClass);
         Assert.Equal(ShellKeys.Real, StartOptions.Names(AppHome.Real()));
-        // The name in install.ps1 and uninstall.ps1.
         Assert.Equal("AgentsMonitor-quit", StartOptions.QuitNames(ShellKeys.Real).SecondStart);
-        Assert.NotEqual(one.SecondStart, StartOptions.QuitNames(one).SecondStart);
+        foreach (var names in new[] { ShellKeys.Real, one, two })
+        {
+            var quit = StartOptions.QuitNames(names);
+            var update = StartOptions.UpdateNames(names);
+            Assert.Equal(3, new[] { names.SecondStart, quit.SecondStart, update.SecondStart }.Distinct().Count());
+        }
+    }
+
+    [Fact]
+    public void CleanupKeepsSettingsAndRemovesStartupAndLeftoverSignIn()
+    {
+        var home = dirs.Home();
+        var signIn = home.File("sign-in");
+        Directory.CreateDirectory(signIn);
+        File.WriteAllText(Path.Combine(signIn, "unfinished.json"), "{}");
+        File.WriteAllText(home.File("state.json"), "{}");
+
+        var names = StartOptions.SignInNames(home, StartOptions.Names(home));
+        using var root = names.Root;
+        var startup = new StartWithWindows(keys: names);
+        try
+        {
+            startup.TurnOn();
+            using var run = root.OpenSubKey(ShellKeys.Run)!;
+            Assert.NotNull(run.GetValue(names.AppName));
+
+            Sta.Run(() => Assert.Equal(0, Cleanup.Run(home)));
+
+            Assert.Null(run.GetValue(names.AppName));
+            Assert.Equal("{}", File.ReadAllText(home.File("state.json")));
+            Assert.False(Directory.Exists(signIn));
+        }
+        finally { startup.TurnOff(); }
     }
 
     [Fact]

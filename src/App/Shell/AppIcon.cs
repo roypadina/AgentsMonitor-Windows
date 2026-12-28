@@ -4,7 +4,7 @@ using System.Windows.Media.Imaging;
 
 namespace AgentsMonitor.App;
 
-/// <summary>`Assets/AppIcon.ico`, made from the Mac's by `install/make-icon.py`.</summary>
+/// <summary>`Assets/AppIcon.ico`, made from the Mac's by `src/App/Assets/make-icon.py`.</summary>
 internal static class AppIcon
 {
     /// <summary>The largest picture in it. As a window's icon WPF takes the other sizes from the same file.</summary>

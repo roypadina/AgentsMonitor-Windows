@@ -2,11 +2,21 @@
 
 Agents Monitor is a Windows tray app that shows coding-agent usage limits and API spend and warns when they cross your thresholds.
 
-No download yet. The first release is being prepared. Until then, build it yourself.
-The program is unsigned and has been tested on Windows 11 x64.
-
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![CI](https://github.com/roypadina/AgentsMonitor-Windows/actions/workflows/ci.yml/badge.svg)](https://github.com/roypadina/AgentsMonitor-Windows/actions/workflows/ci.yml)
+
+## Install
+
+Agents Monitor requires 64-bit Windows 11. The first release is being prepared.
+When it is available, get `AgentsMonitor-Setup.exe` from the [Releases page](https://github.com/roypadina/AgentsMonitor-Windows/releases)
+and run it. Setup installs for your Windows account under `%LOCALAPPDATA%\Programs\AgentsMonitor`.
+Your settings, accounts and history are stored under `%LOCALAPPDATA%\AgentsMonitor`.
+
+The installer is unsigned for now. Windows may show “Windows protected your PC,”
+and Smart App Control may block it.
+
+To remove the app, go to **Windows Settings → Apps → Installed apps → Agents Monitor → Uninstall**.
+The uninstaller asks whether to delete your settings and history too.
 
 ## What it shows and does
 
@@ -15,6 +25,7 @@ The program is unsigned and has been tested on Windows 11 x64.
 - OpenRouter shows per-key spend, caps and credit balance when available. Anthropic shows organization API spend by key. Settings lets you group keys from both into custom totals.
 - Limit and spend alerts can use Windows notifications, on-screen pop-ups with sound, or optional [ntfy](https://ntfy.sh) pushes.
 - Settings lets you choose which accounts appear in the tray and panel, change their order, and set **Start with Windows**. In the panel, use **Ctrl+R** to refresh, **Ctrl+,** for Settings, or **Ctrl+Q** to quit.
+- The Welcome Guide helps you get started. Open **Agents Monitor Guide** in Settings for a tour or use **About** to report a bug or request a feature.
 
 ## Accounts
 
@@ -36,32 +47,23 @@ Codex sign-ins on first run. Use **+** to add an account or pick another profile
 To track spend, add an OpenRouter management key or individual keys in **Settings → OpenRouter**,
 or an Anthropic Admin API key in **Settings → Anthropic API**.
 
-## Build and install
+## Build from source
 
-On a computer with the .NET 10 SDK and a shell that can run `build.sh`:
-
-```sh
-git clone --recurse-submodules https://github.com/roypadina/AgentsMonitor-Windows.git
-cd AgentsMonitor-Windows
-./build.sh ../agents-monitor-win-x64
-```
-
-The output is a self-contained Windows x64 build. Copy it and the `install` folder to your
-Windows PC. From that `install` folder in Windows PowerShell, run:
+On Windows with the .NET 10 SDK and PowerShell 7.2 or later:
 
 ```powershell
-.\install.ps1 -From ..\agents-monitor-win-x64
+git clone --recurse-submodules https://github.com/roypadina/AgentsMonitor-Windows.git
+cd AgentsMonitor-Windows
+./publish.ps1 -Out ../agents-monitor-program
+./external/PadinaDesignSystem/windows/Setup/build-setup.ps1 -Script ./setup.iss -Source ../agents-monitor-program -Out ../agents-monitor-setup
 ```
 
-The script installs for the current user and adds a Start menu entry. See the
-[install guide](install/README.md) for PowerShell requirements, updating and removal.
+Run `AgentsMonitor-Setup.exe` from the setup output folder. The installed app includes its .NET runtime.
 
 ## Differences from the Mac app
 
-The Windows app has no in-app guide, What's New or Welcome window, support card, feedback form,
-usage-data reporting or in-app updates. **Report a Bug…** opens the GitHub issues page.
 Windows cannot use profile folders inside WSL or import settings from before the Mac app's old
-name. See [Not on Windows](PORTING.md#not-on-windows) for the current list.
+name. See the [porting notes](PORTING.md#other-than-on-the-mac).
 
 ## Privacy
 
@@ -83,8 +85,15 @@ name. See [Not on Windows](PORTING.md#not-on-windows) for the current list.
   logins, OpenRouter keys, Anthropic Admin API key, and optional ntfy token and fallback URL
   for your Windows account. The encrypted files are in the `secrets` folder under the same
   data directory. Other programs running as your Windows user can decrypt them.
-- **Telemetry and updates.** The app sends no usage data about how you use it and does not
-  check for updates.
+- **Feedback.** In builds with a feedback endpoint, reports you send from About become public
+  GitHub issues. You can choose whether to attach app and system details.
+- **Usage data and updates.** Builds with a usage-data endpoint can send a daily report with
+  app and Windows versions, feature settings, counts such as launches and which related apps
+  are installed. The report uses a random ID.
+  It never includes account names, emails, topics, keys or how much you use. Turn off **Share anonymous
+  usage data** in **Settings → General** or use **Show the last report** there to see what was sent.
+  Builds with an update feed let you check for updates or change automatic update settings under
+  **Software Update**. A build from source with the commands above has both services off.
 
 ## Source and history
 

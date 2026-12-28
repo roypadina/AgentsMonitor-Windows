@@ -17,4 +17,5 @@ Relevant areas include reading local sign-in files, renewing Claude logins manag
 and storing those logins, OpenRouter keys, the Anthropic Admin API key and optional ntfy secrets
 in files encrypted for your Windows account. Usage requests to Claude and Codex, spend requests
 to OpenRouter and the Anthropic Admin API, and optional [ntfy](https://ntfy.sh) pushes are also
-in scope. See [Privacy](README.md#privacy) for local files and data sent over the network.
+in scope, as are installer and update behavior, in-app reports and anonymous usage data.
+See [Privacy](README.md#privacy) for local files and data sent over the network.

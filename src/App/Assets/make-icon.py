@@ -5,7 +5,8 @@ import struct
 import subprocess
 import tempfile
 
-root = pathlib.Path(__file__).resolve().parents[1]
+assets = pathlib.Path(__file__).resolve().parent
+root = assets.parents[2]
 mac = root / "external/AgentsMonitor/AgentsMonitor/Assets.xcassets/AppIcon.appiconset"
 # The Mac has a drawing of its own for these; the others are scaled down from the next larger one.
 sources = {16: "icon_16x16.png", 20: "icon_128x128.png", 24: "icon_128x128.png", 32: "icon_32x32.png", 48: "icon_128x128.png", 256: "icon_256x256.png"}
@@ -22,6 +23,6 @@ head = struct.pack("<HHH", 0, 1, len(pictures))
 for size, png in pictures:
     head += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(png), offset)
     offset += len(png)
-target = root / "src/App/Assets/AppIcon.ico"
+target = assets / "AppIcon.ico"
 target.write_bytes(head + b"".join(png for _, png in pictures))
 print(target.relative_to(root), target.stat().st_size, "bytes")

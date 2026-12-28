@@ -39,7 +39,9 @@ internal static class GeneralPage
             });
 
         return new PDPane(
-            new PDGroup("", poll, startup),
+            new PDGroup("", poll, startup,
+                new PDBlock(new PDButton("Agents Monitor Guide", () => shell.Kit.Guide.ShowTour(),
+                    "A short tour of the tray, the panel, alerts and accounts", small: true) { HorizontalAlignment = HorizontalAlignment.Left })),
             WithCaption(new PDGroup("Accounts", badge, colours, sample),
                 "Shown next to every account name here. In the panel, the provider's mark sits before each account's name unless the style is Hidden. Limit bars and the tray marks stay severity-colored — rename an account from the Accounts tab."),
             new PDGroup("Tray", new PDBlock(new PDButton("Tray and Panel Appearance…", () => shell.OpenSettings("Appearance"),
@@ -48,7 +50,9 @@ internal static class GeneralPage
                 new Live<bool>(store, () => store.Settings.ToastEnabled, on =>
                     new PDToggle("Toast notifications", on, value => Save(store, store.Settings with { ToastEnabled = value }))),
                 new Live<bool>(store, () => store.Settings.SoundEnabled, on =>
-                    new PDToggle("Sound", on, value => Save(store, store.Settings with { SoundEnabled = value })))));
+                    new PDToggle("Sound", on, value => Save(store, store.Settings with { SoundEnabled = value })))),
+            PadinaKit.UpdateSettings.Group(shell.Kit.Updater),
+            PadinaKit.UsageSettings.Group(shell.Kit.Usage, "Never account names, emails, topics, keys or how much you use."));
 
         void ReadStartup()
         {
