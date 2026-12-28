@@ -69,7 +69,7 @@ internal static class PopupStyles
 
     private static FrameworkElement Meter(string title, PopupGauge gauge, PDRole role)
     {
-        // One text, so that the big number, its unit and the title share a line at the bottom.
+        // The value and its unit stay together; the name wraps in the space they leave.
         var value = new TextBlock { VerticalAlignment = VerticalAlignment.Bottom };
         foreach (var (words, font, ink) in new[] { (gauge.Value, PDFont.Page with { Size = 26, Weight = FontWeights.Heavy }, PDColor.Ink), (gauge.Unit, PDFont.Meta, PDColor.SecondaryInk) })
         {
@@ -77,7 +77,8 @@ internal static class PopupStyles
             run.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, ink);
             value.Inlines.Add(run);
         }
-        var name = Said(title, PDFont.Headline);
+        var name = Said(title, PDFont.Headline, wrap: true);
+        name.TextTrimming = TextTrimming.None;
         name.VerticalAlignment = VerticalAlignment.Bottom;
         return V(5, Fill(name.Margin(0, 0, 8, 3), right: value), Details(gauge, role));
     }

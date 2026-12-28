@@ -154,8 +154,53 @@ public sealed class PopupQueueTests
         Assert.Empty(queue.TakeSounds(PopupQueue.Shown.Block));
     }
 
-    private static PopupQueue.Entry Entry(AlertLevel level = AlertLevel.Warning, bool sound = false) =>
-        new(new(Guid.NewGuid(), "Work", "session", "Work — Session", "85% used", level), PopupStyle.Capsule, sound);
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ClearingFallsBackOnlyForAlertsThatNeverShowedAndOnlyWhenStillRunning(bool notifyUnshown)
+    {
+        var queue = new PopupQueue(new Clock());
+        List<(string, bool)> completed = [];
+        var first = Entry(completed: shown => completed.Add(("first", shown)));
+        var waiting = Entry(completed: shown => completed.Add(("waiting", shown)));
+        var pending = Entry(completed: shown => completed.Add(("pending", shown)));
+        var sample = Entry(completed: shown => completed.Add(("sample", shown)));
+        queue.Enqueue(first);
+        queue.Flush();
+        first.Complete(shown: true);
+        queue.Enqueue(waiting);
+        queue.Flush();
+        Assert.Equal(new(first), queue.Target(new(first), held: true));
+        queue.Enqueue(pending);
+        queue.Preview(sample);
+
+        queue.Clear(notifyUnshown);
+        queue.Clear(notifyUnshown);
+
+        Assert.Equal(notifyUnshown ? [("first", true), ("waiting", false), ("pending", false)] : [("first", true)], completed);
+        Assert.Empty(queue.Items);
+        Assert.Null(queue.Previewed);
+        Assert.False(queue.Flush());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ClosingAnUnseenWindowFallsBackOnce(bool block)
+    {
+        var queue = new PopupQueue(new Clock());
+        List<bool> completed = [];
+        var entry = Entry(completed: completed.Add);
+        queue.Enqueue(entry);
+        queue.Flush();
+        if (block) queue.DismissBlock();
+        else queue.Dismiss(entry);
+        queue.Clear(notifyUnshown: true);
+        Assert.Equal([false], completed);
+    }
+
+    private static PopupQueue.Entry Entry(AlertLevel level = AlertLevel.Warning, bool sound = false, Action<bool>? completed = null) =>
+        new(new(Guid.NewGuid(), "Work", "session", "Work — Session", "85% used", level), PopupStyle.Capsule, sound, completed);
 
     private sealed class Clock : TimeProvider
     {

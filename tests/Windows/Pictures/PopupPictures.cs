@@ -61,4 +61,47 @@ public sealed class PopupPictures
                 Child = PDPopup.MakeContent(PopupStyles.Single(alert, style, now), expanded: hasOpen),
             }, PopupStyles.NoticeWidth + 48, style == PopupStyle.Capsule ? 359 : 369);
     });
+
+    [Theory]
+    [InlineData("meter")]
+    [InlineData("hairline")]
+    [InlineData("capsule")]
+    [InlineData("island")]
+    public Task LongTitle(string look) => WpfHost.Run(() =>
+    {
+        using var scene = Scenes.Load("main");
+        var now = scene.Shell.Clock.GetUtcNow();
+        var alert = new Alert(Guid.Empty, "Workshop", "session",
+            "Workshop — Overnight indexing and document processing for the spring catalogue and its archive", "85% used",
+            AlertLevel.Warning, new(85, 80, now.AddHours(2)));
+        var style = AgentsMonitor.Names.Parse<PopupStyle>(look)!.Value;
+        WpfHost.Save($"popup-long-{look}", () => PDPopup.MakeContent(PopupStyles.Single(alert, style, now)), PopupStyles.NoticeWidth);
+    });
+
+    [Fact]
+    public Task MeterLeavesRoomForTheValueBesideAnUnbrokenTitle() => WpfHost.Run(() =>
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var alert = new Alert(Guid.Empty, "Workshop", "session", new string('W', 90), "100% used",
+            AlertLevel.Critical, new(100, 95, now.AddHours(2)));
+        var content = PopupStyles.Single(alert, PopupStyle.Meter, now);
+        var meter = Assert.IsType<PDStack>(content.Body);
+        var line = Assert.IsType<DockPanel>(meter.Children[0]);
+        var value = Assert.IsType<TextBlock>(line.Children[0]);
+        var title = Assert.IsAssignableFrom<TextBlock>(line.Children[1]);
+        var unconstrained = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        value.Measure(unconstrained);
+        var valueWidth = value.DesiredSize.Width;
+        title.Measure(unconstrained);
+        var oneLineHeight = title.DesiredSize.Height;
+
+        var view = PDPopup.MakeContent(content);
+        view.Measure(new Size(PopupStyles.NoticeWidth, double.PositiveInfinity));
+        view.Arrange(new Rect(new Size(PopupStyles.NoticeWidth, view.DesiredSize.Height)));
+
+        Assert.True(title.ActualHeight > oneLineHeight);
+        Assert.Equal(TextTrimming.None, title.TextTrimming);
+        Assert.True(value.ActualWidth >= valueWidth - 1);
+        Assert.True(value.TranslatePoint(new Point(value.ActualWidth, 0), view).X <= PopupStyles.NoticeWidth);
+    });
 }

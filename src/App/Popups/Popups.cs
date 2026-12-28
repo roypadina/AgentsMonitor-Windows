@@ -18,11 +18,19 @@ internal sealed class Popups(AppStore store, Shell shell)
     private FrameworkElement? anchor;
     private Window? window;
     private Quiet? quiet;
+    private bool ending;
 
-    public void PopUp(Alert alert, bool sound)
+    public void PopUp(Alert alert, bool sound, Action<bool> completed)
     {
+        if (ending) return;
+        var welcome = Welcome();
         var style = alert.Style(AlertStylePage.Style(store.Settings, alert.Case));
-        queue.Enqueue(new(alert, style, sound));
+        queue.Enqueue(new(alert, style, sound, completed));
+        if (!welcome)
+        {
+            Stop(notifyUnshown: true);
+            return;
+        }
         // One refresh delivers its alerts in the same turn of the dispatcher.
         flush ??= Application.Current.Dispatcher.InvokeAsync(Flush, DispatcherPriority.Background);
     }
@@ -50,10 +58,16 @@ internal sealed class Popups(AppStore store, Shell shell)
 
     public void CloseAll()
     {
+        ending = true;
+        Stop(notifyUnshown: false);
+    }
+
+    private void Stop(bool notifyUnshown)
+    {
         flush?.Abort();
         update?.Abort();
         flush = update = null;
-        queue.Clear();
+        queue.Clear(notifyUnshown);
         if (quiet is not null) quiet.Changed -= QuietChanged;
         quiet = null;
         EndPreview();
@@ -65,7 +79,7 @@ internal sealed class Popups(AppStore store, Shell shell)
         flush = null;
         if (!Welcome())
         {
-            CloseAll();
+            Stop(notifyUnshown: true);
             return;
         }
         if (!queue.Flush()) return;
@@ -90,7 +104,7 @@ internal sealed class Popups(AppStore store, Shell shell)
         }
         if (!Welcome())
         {
-            CloseAll();
+            Stop(notifyUnshown: true);
             return;
         }
 
@@ -99,18 +113,29 @@ internal sealed class Popups(AppStore store, Shell shell)
         {
             if (hovered) queue.Released(showing);
             CloseShown();
-            showing = target;
-            if (target.Single is { } item)
+            try
             {
-                var content = PopupStyles.Single(item.Alert, item.Style, shell.Clock.GetUtcNow());
-                Observe((FrameworkElement?)content.Body ?? content.Sign);
-                single = PDPopup.Show(content, queue.Seconds(target), reason => Closed(target, reason));
+                showing = target;
+                if (target.Single is { } item)
+                {
+                    var content = PopupStyles.Single(item.Alert, item.Style, shell.Clock.GetUtcNow());
+                    Observe((FrameworkElement?)content.Body ?? content.Sign);
+                    single = PDPopup.Show(content, queue.Seconds(target), reason => Closed(target, reason));
+                }
+                else
+                {
+                    var entries = queue.Items.Reverse().ToArray();
+                    grouped.UnionWith(entries);
+                    group = PDPopupGroup.Show("", entries.Select(Row), queue.Seconds(target), reason => Closed(target, reason), Count, PopupStyles.BlockWords);
+                }
             }
-            else
+            catch
             {
-                var entries = queue.Items.Reverse().ToArray();
-                grouped.UnionWith(entries);
-                group = PDPopupGroup.Show("", entries.Select(Row), queue.Seconds(target), reason => Closed(target, reason), Count, PopupStyles.BlockWords);
+                var failed = anchor is null ? null : Window.GetWindow(anchor);
+                if (failed is { IsVisible: true }) CompleteShown(target);
+                Stop(notifyUnshown: true);
+                failed?.Close();
+                throw;
             }
         }
         else if (group is { } block)
@@ -123,20 +148,32 @@ internal sealed class Popups(AppStore store, Shell shell)
                 }
         }
 
-        var actual = anchor?.IsVisible == true ? Window.GetWindow(anchor) : null;
-        if (window != actual) WatchWindow(actual);
-        if (window is { IsVisible: true })
+        // The kit can queue a window it could not place. Let Windows take over instead.
+        if (anchor?.IsVisible != true || Window.GetWindow(anchor) is not { IsVisible: true } actual)
         {
-            if (newest is not null)
-            {
-                var content = newest.Alert.Popup(shell.Clock.GetUtcNow());
-                var announcement = $"{queue.Items.Count} alerts. {content.AccessibilityLabel}";
-                UIElementAutomationPeer.CreatePeerForElement(window)?.RaiseNotificationEvent(
-                    AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent, announcement, "alerts");
-            }
-            foreach (var sound in queue.TakeSounds(target))
-                AlertSounds.Play(sound);
+            Stop(notifyUnshown: true);
+            return;
         }
+        if (window != actual) WatchWindow(actual);
+        CompleteShown(target);
+
+        if (newest is not null)
+        {
+            var content = newest.Alert.Popup(shell.Clock.GetUtcNow());
+            var announcement = $"{queue.Items.Count} alerts. {content.AccessibilityLabel}";
+            UIElementAutomationPeer.CreatePeerForElement(actual)?.RaiseNotificationEvent(
+                AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent, announcement, "alerts");
+        }
+        foreach (var sound in queue.TakeSounds(target))
+            AlertSounds.Play(sound);
+    }
+
+    private void CompleteShown(PopupQueue.Shown target)
+    {
+        if (target.Single is { } shown) shown.Complete(shown: true);
+        else
+            // The block represents these alerts, including any grouped under "+N more".
+            foreach (var entry in grouped) entry.Complete(shown: true);
     }
 
     private PDPopupGroupRow Row(PopupQueue.Entry item) =>
@@ -220,6 +257,6 @@ internal sealed class Popups(AppStore store, Shell shell)
 
     private void QuietChanged()
     {
-        if (quiet?.PopUpWelcome == false) CloseAll();
+        if (quiet?.PopUpWelcome == false) Stop(notifyUnshown: true);
     }
 }

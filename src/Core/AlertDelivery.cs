@@ -22,11 +22,24 @@ public sealed class AlertDelivery(Func<Settings> settings, IAlertChannels channe
                     delivered = true;
                 }
             }
-            var shown = popUp && Try(() => channels.PopUp(alert, current.SoundEnabled));
-            if (account.DesktopAlerts) Try(() => channels.Notify(alert, banner: !shown));
+            if (popUp) PopUp(alert, current.SoundEnabled);
+            else if (account.DesktopAlerts) Try(() => channels.Notify(alert, banner: true));
             if (delivered) sent++;
         }
         return sent;
+    }
+
+    private void PopUp(Alert alert, bool sound)
+    {
+        var completed = false;
+        if (!Try(() => channels.PopUp(alert, sound, Complete))) Complete(false);
+
+        void Complete(bool shown)
+        {
+            if (completed) return;
+            completed = true;
+            Try(() => channels.Notify(alert, banner: !shown));
+        }
     }
 
     private bool Try(Action channel)

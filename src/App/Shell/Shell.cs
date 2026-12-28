@@ -243,8 +243,11 @@ internal sealed class Shell : IAlertChannels
 
     // Alerts
 
-    void IAlertChannels.PopUp(Alert alert, bool sound) => Popups.PopUp(alert, sound);
-    void IAlertChannels.Notify(Alert alert, bool banner) => Notifications.Show(alert, banner);
+    void IAlertChannels.PopUp(Alert alert, bool sound, Action<bool> completed) => Popups.PopUp(alert, sound, completed);
+    void IAlertChannels.Notify(Alert alert, bool banner)
+    {
+        if (ending is null) Notifications.Show(alert, banner);
+    }
 
     // Panel
 

@@ -24,8 +24,9 @@ public interface IUsageServices
 /// <summary>The channels an alert goes out on. The app draws the pop-up and Windows' notification; ntfy is `AlertDelivery`'s own.</summary>
 public interface IAlertChannels
 {
-    /// <summary>The app's own pop-up, with Windows' sound for its level when <paramref name="sound"/>.</summary>
-    void PopUp(Alert alert, bool sound);
-    /// <summary>Windows' notification centre; <paramref name="banner"/>: Windows shows it on the screen too (when the app's own pop-ups are off).</summary>
+    /// <summary>The app's own pop-up, with Windows' sound for its level when <paramref name="sound"/>.
+    /// Call <paramref name="completed"/> with whether it was shown. On shutdown the app can drop queued alerts.</summary>
+    void PopUp(Alert alert, bool sound, Action<bool> completed);
+    /// <summary>Windows' notification centre; <paramref name="banner"/> lets Windows show it on the screen too.</summary>
     void Notify(Alert alert, bool banner);
 }

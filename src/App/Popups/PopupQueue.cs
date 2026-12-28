@@ -2,12 +2,19 @@ namespace AgentsMonitor.App;
 
 internal sealed class PopupQueue(TimeProvider clock)
 {
-    internal sealed class Entry(Alert alert, PopupStyle style, bool sound = false)
+    internal sealed class Entry(Alert alert, PopupStyle style, bool sound = false, Action<bool>? completed = null)
     {
         public Alert Alert { get; } = alert;
         public PopupStyle Style { get; } = style;
         public bool Sound { get; } = sound;
         public DateTimeOffset Deadline { get; set; }
+
+        public void Complete(bool shown)
+        {
+            var notify = completed;
+            completed = null;
+            notify?.Invoke(shown);
+        }
     }
 
     internal sealed record Shown(Entry? Single)
@@ -89,19 +96,23 @@ internal sealed class PopupQueue(TimeProvider clock)
 
     public void Dismiss(Entry entry)
     {
-        items.Remove(entry);
+        if (items.Remove(entry)) entry.Complete(shown: false);
         if (Previewed == entry) Previewed = null;
     }
 
-    public void DismissBlock()
+    public void DismissBlock(bool notifyUnshown = true)
     {
+        if (notifyUnshown)
+            foreach (var item in items) item.Complete(shown: false);
         items.Clear();
         sounds.Clear();
     }
 
-    public void Clear()
+    public void Clear(bool notifyUnshown = false)
     {
-        DismissBlock();
+        DismissBlock(notifyUnshown);
+        if (notifyUnshown)
+            foreach (var item in pending) item.Complete(shown: false);
         pending.Clear();
         Previewed = null;
     }

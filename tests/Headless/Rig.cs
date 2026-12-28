@@ -68,7 +68,7 @@ internal sealed class App : IAlertChannels, IDisposable
         };
     }
 
-    public void PopUp(Alert alert, bool sound) { }
+    public void PopUp(Alert alert, bool sound, Action<bool> completed) => completed(false);
     public void Notify(Alert alert, bool banner) { }
 
     public async Task Quit()

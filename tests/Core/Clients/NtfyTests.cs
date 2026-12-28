@@ -161,6 +161,29 @@ public sealed class NtfyTests
     }
 
     [Theory]
+    [InlineData(true, "Notify:False")]
+    [InlineData(false, "Notify:True")]
+    [InlineData(null, null)]
+    public void QueuedPopUpDecidesTheBannerWhenItFinishes(bool? shown, string? notification)
+    {
+        var settings = new Settings { ToastEnabled = true };
+        var account = new Account { Name = "Work", Kind = new AccountKind.Remote(), DesktopAlerts = true };
+        var channels = new Channels(defer: true);
+        using var sender = new NtfySender(new MemorySecrets(), new TestClock(Now));
+        var delivery = new AlertDelivery(() => settings, channels, sender);
+
+        Assert.Equal(1, delivery.Deliver([Alert], account));
+        Assert.Single(channels.Calls);
+        if (shown is { } visible)
+        {
+            channels.Complete!(visible);
+            channels.Complete(!visible);
+        }
+        Assert.Equal(notification is null ? 1 : 2, channels.Calls.Count);
+        if (notification is not null) Assert.Equal(notification, channels.Calls[1]);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task AFailingChannelLosesNothingElse(bool popUpFails)
@@ -265,10 +288,11 @@ public sealed class NtfyTests
     {
         public List<string> Calls { get; } = [];
 
-        public void PopUp(Alert alert, bool sound)
+        public void PopUp(Alert alert, bool sound, Action<bool> completed)
         {
             Calls.Add("PopUp");
             if (popUpFails && Calls.Count == 1) throw new InvalidOperationException();
+            completed(true);
         }
 
         public void Notify(Alert alert, bool banner)
@@ -278,10 +302,16 @@ public sealed class NtfyTests
         }
     }
 
-    private sealed class Channels : IAlertChannels
+    private sealed class Channels(bool defer = false) : IAlertChannels
     {
         public List<string> Calls { get; } = [];
+        public Action<bool>? Complete { get; private set; }
         public void Notify(Alert alert, bool banner) => Calls.Add($"Notify:{banner}");
-        public void PopUp(Alert alert, bool sound) => Calls.Add($"PopUp:{sound}");
+        public void PopUp(Alert alert, bool sound, Action<bool> completed)
+        {
+            Calls.Add($"PopUp:{sound}");
+            if (defer) Complete = completed;
+            else completed(true);
+        }
     }
 }
