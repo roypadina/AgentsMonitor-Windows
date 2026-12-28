@@ -33,8 +33,7 @@ internal static class GuideSamples
     {
         var store = shell.Store;
         var account = store.Accounts[0];
-        var numbers = new UsageSnapshot(store.States[account.Id].Numbers!.Limits.Take(2), null, now);
-        Set(store, nameof(AppStore.States), store.States.SetItem(account.Id, new AccountState.Ok(numbers)));
+        var numbers = store.States[account.Id].Numbers!;
         store.Settings = store.Settings with
         {
             Look = store.Settings.Look with
@@ -49,7 +48,8 @@ internal static class GuideSamples
             var session = 8 * ((halfHours + 2) % 10);
             var sample = new UsageSnapshot([
                 new LimitInfo("session", session),
-                new LimitInfo("weekly_all", 29 + halfHours / 4)
+                new LimitInfo("weekly_all", 29 + halfHours / 4),
+                new LimitInfo("weekly_scoped", 12 + halfHours / 4, model: "Fast")
             ], null, at);
             return UsageSample.From(account.Id, halfHours == 48 ? numbers : sample, at);
         }).ToSeq();

@@ -16,7 +16,7 @@ internal static class GuidePages
             "Three account cards with 5h, 7d and per-model bars and reset times, one bar orange.", GuideSamples.Cards),
         Page("graphs", "Details in the card",
             "Click an account’s card to open it in place: each limit with its reset date and pace, History over a day, week or month, and extra usage per day or month when available. Every card closes again when the panel closes.",
-            "An open account card with two History graphs and Day, Week and Month choices.", GuideSamples.Graphs),
+            "An open account card with three History graphs and Day, Week and Month choices.", GuideSamples.Graphs),
         Page("alerts", "Warned before a limit runs out",
             "At 80% and again at 95%, you get a notification and a toast with sound, or an ntfy push to your phone. Change both levels in Settings › Alerts, and pick Windows alerts or ntfy alerts per account. Several toasts at once arrive as one group.",
             "A group of two alerts: a critical one open, a warning below it.", GuideSamples.Alerts),
