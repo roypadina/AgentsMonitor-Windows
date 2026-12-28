@@ -5,10 +5,11 @@ using static PadinaDesign.PD;
 
 namespace AgentsMonitor.App;
 
-internal sealed class Questions : IQuestions
+internal sealed class Questions(Func<bool>? ending = null) : IQuestions
 {
     public Task<int?> Choose(string title, string text, IReadOnlyList<string> options)
     {
+        if (ending?.Invoke() == true) return Task.FromResult<int?>(null);
         var choice = new ComboBox { MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Left }.Named("Account");
         foreach (var option in options) choice.Items.Add(new ComboBoxItem { Content = Said(option, PDFont.Body) }.Named(option));
         choice.SelectedIndex = 0;
@@ -28,8 +29,9 @@ internal sealed class Questions : IQuestions
     // Not the panel: it closes when it loses the focus and would take the question with it, which would count as Cancel.
     private static Window? Active => Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive && w.IsVisible && w is not PDPanelWindow);
 
-    private static bool Show(string title, string text, Control? choice, string yes, bool tell = false, bool danger = false)
+    private bool Show(string title, string text, Control? choice, string yes, bool tell = false, bool danger = false)
     {
+        if (ending?.Invoke() == true) return false;
         PDWindow? window = null;
         var accepted = false;
         var ok = new PDButton(yes, () => { accepted = true; window!.Close(); }, tell ? "Close (Enter)" : danger ? yes : $"{yes} (Enter)", danger ? PDButtonKind.Danger : PDButtonKind.Filled);

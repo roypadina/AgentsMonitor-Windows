@@ -54,7 +54,7 @@ public sealed class SignInFlow(ClaudeSignIn signIn, CredentialStore credentials,
 {
     private static readonly TimeSpan Longest = TimeSpan.FromMinutes(10);
     private CancellationTokenSource cancel = new();
-    private Task<bool?>? saving;
+    private Task? run;
     private bool stopping;
 
     public bool Running { get; private set; }
@@ -70,11 +70,13 @@ public sealed class SignInFlow(ClaudeSignIn signIn, CredentialStore credentials,
     public async Task Start(string? expectedEmail, Guid? accountId, string fallbackName = "Claude Account", Action? done = null)
     {
         if (Running || stopping || canStart?.Invoke() == false) return;
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        run = ended.Task;
         (Running, Started, Error, cancel) = (true, false, null, new());
-        Changed?.Invoke();
         var stop = cancel.Token;
         try
         {
+            Changed?.Invoke();
             var claude = await Task.Run(signIn.FindClaude);
             if (stop.IsCancellationRequested) return;
             if (claude is null)
@@ -101,20 +103,17 @@ public sealed class SignInFlow(ClaudeSignIn signIn, CredentialStore credentials,
             var id = plan.AccountId;
             bool Exists() => plan is SignInPlan.Append || list.Accounts.Any(a => a.Id == id);
             if (!Exists()) return;
-            var listed = await (saving = SaveLogin());
-            if (stopping || listed is null) return;
-            done?.Invoke();
-            if (!listed.Value) await questions.Tell(AccountListRules.NotSaved, AccountListRules.NotSavedText);
-            await list.Refresh();
-
-            async Task<bool?> SaveLogin()
+            await credentials.Store(result.Login, id, replacing: plan is not SignInPlan.Append);
+            if (!Exists())  // removed while the login was being stored
             {
-                await credentials.Store(result.Login, id, replacing: plan is not SignInPlan.Append);
-                if (Exists()) return await list.Keep(Apply(plan, list.Accounts), [id]);
-                // Removed while the login was being stored.
                 await credentials.Remove(id);
-                return null;
+                return;
             }
+            var listed = await list.Keep(Apply(plan, list.Accounts), [id]);
+            if (stopping) return;
+            done?.Invoke();
+            if (!listed) await questions.Tell(AccountListRules.NotSaved, AccountListRules.NotSavedText);
+            await list.Refresh();
         }
         catch (Exception e)
         {
@@ -125,23 +124,21 @@ public sealed class SignInFlow(ClaudeSignIn signIn, CredentialStore credentials,
         }
         finally
         {
-            saving = null;
             Running = false;
-            Changed?.Invoke();
+            try { Changed?.Invoke(); }
+            finally { ended.SetResult(); }
         }
     }
 
     /// <summary>Also for the sheet's own Cancel, before it closes: then the sign-in can't finish, or raise an alert, after the sheet is gone. Closing the panel alone lets it finish.</summary>
     public void Cancel() => cancel.Cancel();
 
-    /// <summary>Stops the browser step, but lets a login already on its way to the disk reach the account list.</summary>
-    public async Task Stop()
+    /// <summary>Cancels the browser step and waits for its folder to be deleted or a committed login to reach the account list.</summary>
+    public Task Stop()
     {
         stopping = true;
         Cancel();
-        if (saving is not { } committed) return;
-        try { await committed; }
-        catch (Exception) { /* Start handles the save error. */ }
+        return run ?? Task.CompletedTask;
     }
 
     /// <summary>The failure is shown in the sheet only while one is open and in front; otherwise it needs an alert.</summary>

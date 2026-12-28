@@ -164,10 +164,10 @@ internal sealed class Shell : IAlertChannels
         foreach (var open in Application.Current?.Windows.OfType<PDWindow>().Where(w => w.IsVisible).ToArray() ?? []) open.Close();
         tray?.Dispose();
         tray = null;
-        notifications?.Dispose();
         quiet?.Dispose();
         await Watch("save", Task.WhenAny(Task.WhenAll(unfinished), Task.Delay(TimeSpan.FromSeconds(3))));
         await Watch("quit", Backend.Stop());
+        notifications?.Dispose();
         Backend.Dispose();
     }
 
@@ -267,10 +267,7 @@ internal sealed class Shell : IAlertChannels
     // Alerts
 
     void IAlertChannels.PopUp(Alert alert, bool sound, Action<bool> completed) => Popups.PopUp(alert, sound, completed);
-    void IAlertChannels.Notify(Alert alert, bool banner)
-    {
-        if (ending is null) Notifications.Show(alert, banner);
-    }
+    void IAlertChannels.Notify(Alert alert, bool banner) => Notifications.Show(alert, banner);
 
     // Panel
 

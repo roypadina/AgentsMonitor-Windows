@@ -22,13 +22,17 @@ internal sealed class Popups(AppStore store, Shell shell)
 
     public void PopUp(Alert alert, bool sound, Action<bool> completed)
     {
-        if (ending) return;
+        if (ending || shell.IsEnding)
+        {
+            completed(false);
+            return;
+        }
         var welcome = Welcome();
         var style = alert.Style(AlertStylePage.Style(store.Settings, alert.Case));
         queue.Enqueue(new(alert, style, sound, completed));
         if (!welcome)
         {
-            Stop(notifyUnshown: true);
+            Stop();
             return;
         }
         // One refresh delivers its alerts in the same turn of the dispatcher.
@@ -59,15 +63,15 @@ internal sealed class Popups(AppStore store, Shell shell)
     public void CloseAll()
     {
         ending = true;
-        Stop(notifyUnshown: false);
+        Stop();
     }
 
-    private void Stop(bool notifyUnshown)
+    private void Stop()
     {
         flush?.Abort();
         update?.Abort();
         flush = update = null;
-        queue.Clear(notifyUnshown);
+        queue.Clear();
         if (quiet is not null) quiet.Changed -= QuietChanged;
         quiet = null;
         EndPreview();
@@ -79,7 +83,7 @@ internal sealed class Popups(AppStore store, Shell shell)
         flush = null;
         if (!Welcome())
         {
-            Stop(notifyUnshown: true);
+            Stop();
             return;
         }
         if (!queue.Flush()) return;
@@ -104,7 +108,7 @@ internal sealed class Popups(AppStore store, Shell shell)
         }
         if (!Welcome())
         {
-            Stop(notifyUnshown: true);
+            Stop();
             return;
         }
 
@@ -133,7 +137,7 @@ internal sealed class Popups(AppStore store, Shell shell)
             {
                 var failed = anchor is null ? null : Window.GetWindow(anchor);
                 if (failed is { IsVisible: true }) CompleteShown(target);
-                Stop(notifyUnshown: true);
+                Stop();
                 failed?.Close();
                 throw;
             }
@@ -151,7 +155,7 @@ internal sealed class Popups(AppStore store, Shell shell)
         // The kit can queue a window it could not place. Let Windows take over instead.
         if (anchor?.IsVisible != true || Window.GetWindow(anchor) is not { IsVisible: true } actual)
         {
-            Stop(notifyUnshown: true);
+            Stop();
             return;
         }
         if (window != actual) WatchWindow(actual);
@@ -257,6 +261,6 @@ internal sealed class Popups(AppStore store, Shell shell)
 
     private void QuietChanged()
     {
-        if (quiet?.PopUpWelcome == false) Stop(notifyUnshown: true);
+        if (quiet?.PopUpWelcome == false) Stop();
     }
 }

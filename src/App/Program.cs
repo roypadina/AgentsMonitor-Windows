@@ -144,7 +144,8 @@ internal static class Program
                     return;
                 }
                 PDLook.Start(app, Name, icon: AppIcon.Picture());
-                shell = new(new Backend(options.Home, options.Endpoints, new DpapiSecretStore(options.Home), new Questions(), TimeProvider.System, log), log);
+                var questions = new Questions(() => shell?.IsEnding == true);
+                shell = new(new Backend(options.Home, options.Endpoints, new DpapiSecretStore(options.Home), questions, TimeProvider.System, log), log);
                 shell.Ending += again.Dispose;
                 shell.Ending += update.Dispose;
                 if (reopen) shell.UserOpenedApp();
@@ -180,13 +181,14 @@ internal static class Program
                 do
                 {
                     readAgain = false;
-                    foreach (var file in await Task.Run(() => UpdateStart.Pending(options.Home)))
+                    foreach (var file in await Task.Run(() => UpdateStart.Pending(options.Home, shell.Clock.GetUtcNow())))
                     {
                         if (!shell.IsReady) return;
                         try
                         {
-                            var request = await Task.Run(() => UpdateStart.Read(file));
+                            var request = await Task.Run(() => UpdateStart.Read(file, shell.Clock.GetUtcNow()));
                             if (!shell.IsReady) return;
+                            if (request is null) continue;
                             if (request.Outcome is { } outcome) await shell.Kit.Updater.ApplyOutcome(outcome);
                             if (!shell.IsReady) return;
                             File.Delete(file);

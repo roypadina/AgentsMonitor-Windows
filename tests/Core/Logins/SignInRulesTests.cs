@@ -219,7 +219,7 @@ public sealed class SignInRulesTests : IDisposable
         app.Secrets.Refuses = "refresh-2";
         await app.Credentials.For(account, false, Stop);
 
-        await app.Credentials.Finish();  // ordinary quit still makes a best-effort save
+        await app.Credentials.Finish();  // a best-effort save
         await Assert.ThrowsAsync<IOException>(() => app.Credentials.Finish(requireSaved: true));
         Assert.Contains("refresh-1", Stored(app, name));
 
@@ -227,6 +227,46 @@ public sealed class SignInRulesTests : IDisposable
         await app.Credentials.Finish(requireSaved: true);
         Assert.Contains("refresh-2", Stored(app, name));
         Assert.Single(server.Requests);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task QuitRetriesARefusedSaveWithinItsDeadline(bool diskRecovers)
+    {
+        var server = Server((200, Renewed));
+        var (app, account, name) = Expired(server);
+        var clock = new QuitClock();
+        var credentials = new CredentialStore(app.Profiles, app.Secrets, Endpoints.Test(app.Home, server.Address), clock);
+        app.Secrets.Refuses = "refresh-2";
+        await credentials.For(account, false, Stop);
+
+        var quitting = credentials.FinishForQuit();
+        var limit = TimeSpan.FromSeconds(5);
+        await clock.WaitingForRetry.Task.WaitAsync(limit, Stop);
+        Assert.False(quitting.IsCompleted);
+        Assert.Contains("refresh-1", Stored(app, name));
+
+        if (diskRecovers) app.Secrets.Refuses = null;
+        clock.Advance(diskRecovers ? 1 : 10);
+        await quitting.WaitAsync(limit, Stop);
+        Assert.Contains(diskRecovers ? "refresh-2" : "refresh-1", Stored(app, name));
+        Assert.Single(server.Requests);
+    }
+
+    private sealed class QuitClock : TimeProvider
+    {
+        private readonly TestClock clock = new(TimeProvider.System.GetUtcNow());
+        public TaskCompletionSource WaitingForRetry { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override DateTimeOffset GetUtcNow() => clock.GetUtcNow();
+        public void Advance(int seconds) => clock.Advance(TimeSpan.FromSeconds(seconds));
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = clock.CreateTimer(callback, state, dueTime, period);
+            if (dueTime == TimeSpan.FromSeconds(1)) WaitingForRetry.TrySetResult();
+            return timer;
+        }
     }
 
     [Theory]

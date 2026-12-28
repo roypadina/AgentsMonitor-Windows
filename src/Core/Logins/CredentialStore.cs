@@ -218,6 +218,22 @@ public sealed class CredentialStore(ClaudeProfiles profiles, ISecretStore secret
         finally { p.Value.Gate.Release(); }
     })));
 
+    /// <summary>Lets an in-flight renewal finish, then gives a refused save up to ten more seconds.</summary>
+    public async Task FinishForQuit()
+    {
+        await Task.WhenAny(Finish(), Task.Delay(TimeSpan.FromSeconds(62), clock));
+        using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(10), clock);
+        try
+        {
+            while (own.Values.Any(o => o.Unsaved is not null))
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), clock, patience.Token);
+                await Finish().WaitAsync(patience.Token);
+            }
+        }
+        catch (OperationCanceledException) when (patience.IsCancellationRequested) { }
+    }
+
     // Network
 
     /// <param name="At">When the server gave the answer, by its own clock.</param>

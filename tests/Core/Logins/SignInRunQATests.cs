@@ -82,6 +82,52 @@ public sealed class SignInRunQATests : IDisposable
         Assert.Empty(bad);
     }
 
+    [Fact]
+    public Task StoppingASignInWaitsUntilItsFolderIsGone() => OneThread.Run(async () =>
+    {
+        Made.File(Path.Combine(app.Home.UserHome, ".local", "bin", "claude.exe"), "");
+        var process = new HeldProcess();
+        var signIn = new ClaudeSignIn(app.Home, app.Files, process, TimeProvider.System);
+        var flow = new SignInFlow(signIn, app.Credentials, app.List, app.Questions);
+        var start = flow.Start(null, null);
+        var limit = TimeSpan.FromSeconds(5);
+        try
+        {
+            var file = await process.Wrote.Task.WaitAsync(limit, Stop);
+            var stopping = flow.Stop();
+            await process.Stopped.Task.WaitAsync(limit, Stop);
+            Assert.True(File.Exists(file));
+            Assert.False(stopping.IsCompleted);
+            process.Exit.SetResult(0);
+            await stopping.WaitAsync(limit, Stop);
+            Assert.False(File.Exists(file));
+            Assert.Empty(app.Leftovers());
+            Assert.False(flow.Running);
+        }
+        finally
+        {
+            process.Exit.TrySetResult(0);
+            await start.WaitAsync(limit, Stop);
+        }
+    });
+
+    private sealed class HeldProcess : IProcessStarter, IRunningProcess
+    {
+        public TaskCompletionSource<string> Wrote { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Stopped { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<int> Exit { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<int> Exited => Exit.Task;
+
+        public IRunningProcess Start(string exe, IReadOnlyList<string> arguments, IReadOnlyDictionary<string, string> environment, Action<string> output)
+        {
+            Wrote.SetResult(Made.File(Path.Combine(environment["CLAUDE_CONFIG_DIR"], ".credentials.json"), Made.Login()));
+            return this;
+        }
+
+        public void Stop() => Stopped.TrySetResult();
+        public void Dispose() { }
+    }
+
     /// <summary>SI-02: --email only when one is expected; the address is reported once.</summary>
     [Fact]
     public async Task test_SI02_emailArgumentOnlyWhenExpectedAndAddressOnce()

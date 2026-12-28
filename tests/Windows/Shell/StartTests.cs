@@ -168,15 +168,16 @@ public sealed class StartTests : IDisposable
         var starting = Task.Run(() => Program.TakeOrHandOver(options, names, out _));
         await told.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.False(starting.IsCompleted);
-        var file = Assert.Single(UpdateStart.Pending(home));
-        Assert.True(UpdateStart.Read(file).Install);
+        var now = TimeProvider.System.GetUtcNow();
+        var file = Assert.Single(UpdateStart.Pending(home, now));
+        Assert.True(UpdateStart.Read(file, now)!.Install);
         if (ending)
         {
             update.Dispose();
             only.Dispose();
             using var next = await starting.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.NotNull(next);
-            Assert.Equal(file, Assert.Single(UpdateStart.Pending(home)));
+            Assert.Equal(file, Assert.Single(UpdateStart.Pending(home, now)));
         }
         else
         {
@@ -201,8 +202,55 @@ public sealed class StartTests : IDisposable
         var options = new StartOptions(home, Endpoints.Real, silent) { Outcome = outcome };
         Assert.Null(await Task.Run(() => Program.TakeOrHandOver(options, names, out _)).WaitAsync(TimeSpan.FromSeconds(5)));
         await told.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal(new UpdateStart(outcome, silent, Install: false), UpdateStart.Read(Assert.Single(UpdateStart.Pending(home))));
+        var now = TimeProvider.System.GetUtcNow();
+        Assert.Equal(new UpdateStart(outcome, silent, Install: false), UpdateStart.Read(Assert.Single(UpdateStart.Pending(home, now)), now));
     });
+
+    [Fact]
+    public void OldInstallStartsAndTemporaryFilesExpireButOutcomesStay()
+    {
+        var home = dirs.Home();
+        Directory.CreateDirectory(home.Data);
+        var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var install = new UpdateStart(null, Silent: false, Install: true);
+        var rollback = new UpdateStart(new UpdateOutcome("1.2.3", Failed: true), Silent: true, Install: false);
+        var old = install.Leave(home);
+        var recent = install.Leave(home);
+        var outcome = rollback.Leave(home);
+        var both = (rollback with { Install = true }).Leave(home);
+        var legacy = home.File("update-start-example.json");
+        File.Copy(old, legacy);
+        File.WriteAllText(old, "unreadable");
+        var oldTemp = home.File("update-start-old.json.tmp");
+        var recentTemp = home.File("update-start-recent.json.tmp");
+        File.WriteAllText(oldTemp, "");
+        File.WriteAllText(recentTemp, "");
+        foreach (var file in new[] { old, legacy, outcome, both, oldTemp })
+            File.SetLastWriteTimeUtc(file, now.UtcDateTime.AddMinutes(-11));
+        foreach (var file in new[] { recent, recentTemp })
+            File.SetLastWriteTimeUtc(file, now.UtcDateTime.AddMinutes(-9));
+
+        Assert.Equal(5, UpdateStart.Pending(home, now).Length);
+        Assert.False(File.Exists(oldTemp));
+        Assert.True(File.Exists(recentTemp));
+        Assert.Null(UpdateStart.Read(old, now));
+        Assert.Null(UpdateStart.Read(legacy, now));
+        Assert.False(File.Exists(old));
+        Assert.False(File.Exists(legacy));
+        Assert.Equal(install, UpdateStart.Read(recent, now));
+        Assert.Equal(rollback, UpdateStart.Read(outcome, now));
+        Assert.Equal(rollback, UpdateStart.Read(both, now));
+        Assert.True(File.Exists(outcome));
+    }
+
+    [Fact]
+    public async Task QuestionsAnswerAsCancelWhileEnding()
+    {
+        var questions = new Questions(() => true);
+        Assert.Null(await questions.Choose("Choose a name", "Choose an account", ["Example"]));
+        Assert.False(await questions.Ask("Remove this account?", "Remove the account from the panel.", "Remove", danger: true));
+        await questions.Tell("Couldn't save", "The disk is full.");
+    }
 
     [Fact]
     public void APreviewKeepsItsKitStateInMemory() => Sta.Run(() =>

@@ -100,19 +100,17 @@ internal sealed class PopupQueue(TimeProvider clock)
         if (Previewed == entry) Previewed = null;
     }
 
-    public void DismissBlock(bool notifyUnshown = true)
+    public void DismissBlock()
     {
-        if (notifyUnshown)
-            foreach (var item in items) item.Complete(shown: false);
+        foreach (var item in items) item.Complete(shown: false);
         items.Clear();
         sounds.Clear();
     }
 
-    public void Clear(bool notifyUnshown = false)
+    public void Clear()
     {
-        DismissBlock(notifyUnshown);
-        if (notifyUnshown)
-            foreach (var item in pending) item.Complete(shown: false);
+        DismissBlock();
+        foreach (var item in pending) item.Complete(shown: false);
         pending.Clear();
         Previewed = null;
     }

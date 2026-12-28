@@ -51,14 +51,14 @@ internal sealed class Backend : IDisposable
 
     private readonly HashSet<SignInFlow> flows = [];
     private bool endingSignIns;
-    private Task? savingSignIns;
+    private Task? finishingSignIns;
 
     public void EndSignIns()
     {
         if (endingSignIns) return;
         endingSignIns = true;
         Store.StopPolling();
-        savingSignIns = Task.WhenAll(flows.ToArray().Select(flow => flow.Stop()));
+        finishingSignIns = Task.WhenAll(flows.ToArray().Select(flow => flow.Stop()));
     }
 
     /// <summary>What an update would interrupt now, for the user; null: nothing. A login being renewed or fetched exists only once.</summary>
@@ -73,13 +73,13 @@ internal sealed class Backend : IDisposable
 
     public Task SweepLeftovers() => Task.Run(() => signIn.SweepLeftovers());
 
-    /// <summary>Ends polling and waits for what is on its way to the disk: files and alerts at most 3 s, a login being renewed as long as the server takes, at most a minute (cut short it could be lost).</summary>
+    /// <summary>Waits for sign-in cleanup (10 s), then drains files and alerts and finishes any renewal.</summary>
     public async Task Stop()
     {
         EndSignIns();
-        await Task.WhenAny(savingSignIns!, Task.Delay(TimeSpan.FromSeconds(3), Clock));
+        await Task.WhenAny(finishingSignIns!, Task.Delay(TimeSpan.FromSeconds(10), Clock));
         var files = Store.Stop();
-        await Task.WhenAny(Credentials.Finish(), Task.Delay(TimeSpan.FromSeconds(62)));
+        await Credentials.FinishForQuit();
         await Task.WhenAny(Ntfy.Finish(), Task.Delay(TimeSpan.FromSeconds(3)));
         await files;
     }

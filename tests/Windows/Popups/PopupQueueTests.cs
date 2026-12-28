@@ -154,10 +154,8 @@ public sealed class PopupQueueTests
         Assert.Empty(queue.TakeSounds(PopupQueue.Shown.Block));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ClearingFallsBackOnlyForAlertsThatNeverShowedAndOnlyWhenStillRunning(bool notifyUnshown)
+    [Fact]
+    public void ClearingAtQuitFallsBackOnceForEveryUnshownAlert()
     {
         var queue = new PopupQueue(new Clock());
         List<(string, bool)> completed = [];
@@ -174,14 +172,30 @@ public sealed class PopupQueueTests
         queue.Enqueue(pending);
         queue.Preview(sample);
 
-        queue.Clear(notifyUnshown);
-        queue.Clear(notifyUnshown);
+        queue.Clear();
+        queue.Clear();
 
-        Assert.Equal(notifyUnshown ? [("first", true), ("waiting", false), ("pending", false)] : [("first", true)], completed);
+        Assert.Equal([("first", true), ("waiting", false), ("pending", false)], completed);
         Assert.Empty(queue.Items);
         Assert.Null(queue.Previewed);
         Assert.False(queue.Flush());
     }
+
+    [Fact]
+    public void AnAlertArrivingAfterCloseAllFallsBackWithoutOpeningAPopup() => Sta.Run(() =>
+    {
+        using var dirs = new TestDirs();
+        var home = dirs.Home();
+        var log = new Log(home);
+        using var backend = new Backend(home, Endpoints.Real, new MemorySecrets(), new Questions(), new Clock(), log);
+        var shell = new Shell(backend, log, preview: true);
+        using var kit = shell.Kit;
+        shell.Popups.CloseAll();
+
+        List<bool> completed = [];
+        ((IAlertChannels)shell).PopUp(Entry().Alert, sound: false, completed.Add);
+        Assert.Equal([false], completed);
+    });
 
     [Theory]
     [InlineData(true)]
@@ -195,7 +209,7 @@ public sealed class PopupQueueTests
         queue.Flush();
         if (block) queue.DismissBlock();
         else queue.Dismiss(entry);
-        queue.Clear(notifyUnshown: true);
+        queue.Clear();
         Assert.Equal([false], completed);
     }
 
