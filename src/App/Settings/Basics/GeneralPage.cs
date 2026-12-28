@@ -1,7 +1,4 @@
-using System.IO;
-using System.Security;
 using System.Windows;
-using AgentsMonitor.Platform;
 using PadinaDesign;
 using static PadinaDesign.PD;
 using static AgentsMonitor.App.BasicSettings;
@@ -15,10 +12,7 @@ internal static class GeneralPage
         var poll = new Live<int>(store, () => store.Settings.PollSeconds,
             seconds => new PDPicker<int>("Poll interval", [(30, "30s"), (60, "1m"), (180, "3m"), (300, "5m"), (600, "10m")],
                 seconds, value => Save(store, store.Settings with { PollSeconds = value })));
-        var startState = SignInStart.Off;
-        Live<SignInStart> startup = null!;
-        startup = new Live<SignInStart>(store, () => startState, Startup);
-        OnActivation(startup, ReadStartup);
+        var startup = new StartWithWindowsToggle(shell);
 
         var badge = new Live<ProviderBadgeStyle>(store, () => store.Settings.ProviderBadge, style =>
             new PDPicker<ProviderBadgeStyle>("Provider badge",
@@ -53,40 +47,5 @@ internal static class GeneralPage
                     new PDToggle("Sound", on, value => Save(store, store.Settings with { SoundEnabled = value })))),
             PadinaKit.UpdateSettings.Group(shell.Kit.Updater),
             PadinaKit.UsageSettings.Group(shell.Kit.Usage, "Never account names, emails, topics, keys or how much you use."));
-
-        void ReadStartup()
-        {
-            try { startState = shell.StartWithWindows.State; }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
-            {
-                if (startup.Content is PDToggle toggle) toggle.Problem = "Couldn't read the startup setting.";
-                return;
-            }
-            if (startup.Content is PDToggle row) row.Problem = "";
-            startup.Look();
-        }
-
-        PDToggle Startup(SignInStart state)
-        {
-            PDToggle toggle = null!;
-            toggle = new("Start with Windows", state == SignInStart.On, Change,
-                state == SignInStart.SwitchedOffInTaskManager ? "Switched off in Task Manager. Turn it on there." : "");
-            return toggle;
-
-            void Change(bool on)
-            {
-                try
-                {
-                    if (on) shell.StartWithWindows.TurnOn();
-                    else shell.StartWithWindows.TurnOff();
-                    ReadStartup();
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
-                {
-                    toggle.Problem = "Couldn't change the startup setting.";
-                }
-                toggle.On = startState == SignInStart.On;
-            }
-        }
     }
 }
