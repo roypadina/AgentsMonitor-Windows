@@ -26,6 +26,21 @@ public sealed class ShellTests : IDisposable
     }
 
     [Fact]
+    public void ATestStartupFolderIsOnlyCreatedWhenTurnedOn()
+    {
+        const string folder = "StartupTest";
+        var start = new StartWithWindows(Exe, made.Keys with { StartupFolder = folder });
+        Assert.Equal(SignInStart.Off, start.State);
+        start.FollowMove();
+        start.TurnOff();
+        Assert.Empty(made.Keys.Root.GetSubKeyNames());
+
+        start.TurnOn();
+        Assert.Equal(SignInStart.On, start.State);
+        Assert.Equal([folder], made.Keys.Root.GetSubKeyNames());
+    }
+
+    [Fact]
     public void AMovedAppTakesItsEntryAlongButNeverMakesOne()
     {
         var start = new StartWithWindows(Exe, made.Keys);

@@ -35,18 +35,21 @@ internal sealed class StatusTray : IDisposable
 
     public static PDMenuEntry?[] Menu(Shell shell) =>
     [
-        .. shell.Kit.Cards.Entries() is { Count: > 0 } answers ? (PDMenuEntry?[])[.. answers, null] : [],
-        UpdateMenu.Entry(shell.Kit.Updater),
+        .. shell.Kit.Cards.Entries() is { Count: > 0 } answers ? (PDMenuEntry?[])[.. answers.Select(entry => AfterLoad(shell, entry)), null] : [],
+        AfterLoad(shell, UpdateMenu.Entry(shell.Kit.Updater)),
         null,
         new("Settings…", () => shell.OpenSettings(), "Ctrl+,"),
         new("About Agents Monitor", shell.About),
         new("Report a Bug…", shell.ReportBug),
         new("Request a Feature…", shell.RequestFeature),
         new("Support on Ko-fi ☕", shell.Support),
-        .. shell.Kit.Guide.MenuEntries(),
+        .. shell.Kit.Guide.MenuEntries().Select(entry => AfterLoad(shell, entry)),
         null,
         new("Quit Agents Monitor", shell.Quit, "Ctrl+Q"),
     ];
+
+    private static PDMenuEntry AfterLoad(Shell shell, PDMenuEntry entry) =>
+        entry.Run is { } run ? entry with { Run = () => shell.WhenReady(run) } : entry;
 
     /// <summary>What the icon says, also for the preview in Settings, Appearance.</summary>
     public static Platform.TrayIcon Drawing(TrayModel model, Look look)

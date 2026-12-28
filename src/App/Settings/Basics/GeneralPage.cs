@@ -7,6 +7,9 @@ namespace AgentsMonitor.App;
 
 internal static class GeneralPage
 {
+    /// <summary>The app's promise beside the usage data switch.</summary>
+    public const string Never = "Never account names, emails, topics, keys or how much you use.";
+
     public static UIElement Build(AppStore store, Shell shell)
     {
         var poll = new Live<int>(store, () => store.Settings.PollSeconds,
@@ -46,6 +49,6 @@ internal static class GeneralPage
                 new Live<bool>(store, () => store.Settings.SoundEnabled, on =>
                     new PDToggle("Sound", on, value => Save(store, store.Settings with { SoundEnabled = value })))),
             PadinaKit.UpdateSettings.Group(shell.Kit.Updater),
-            PadinaKit.UsageSettings.Group(shell.Kit.Usage, "Never account names, emails, topics, keys or how much you use."));
+            PadinaKit.UsageSettings.Group(shell.Kit.Usage, Never));
     }
 }

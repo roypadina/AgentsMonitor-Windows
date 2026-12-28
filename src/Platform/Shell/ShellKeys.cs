@@ -8,6 +8,8 @@ public sealed record ShellKeys
     public static readonly ShellKeys Real = new();
 
     public RegistryKey Root { get; init; } = Registry.CurrentUser;
+    /// <summary>Where to keep a test's startup switch under <see cref="Root"/>.</summary>
+    public string? StartupFolder { get; init; }
 
     /// <summary>What Windows shows as the sender of a notification, and the name of the entry in Task Manager's start-up list.</summary>
     public string AppName { get; init; } = "Agents Monitor";

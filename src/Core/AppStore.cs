@@ -482,6 +482,7 @@ public sealed partial class AppStore : IAccountList
     private void Apply(IReadOnlyList<(Guid Id, long Version, AccountState State)> results, DateTimeOffset now)
     {
         var samples = new List<UsageSample>();
+        var accepted = false;
         foreach (var (id, version, fetched) in results)
         {
             if (Version(id) != version || Accounts.FirstOrDefault(a => a.Id == id) is not { } account) continue;
@@ -502,6 +503,7 @@ public sealed partial class AppStore : IAccountList
 
             if (resolved is AccountState.Ok ok)
             {
+                accepted = true;
                 lastSnapshot[id] = ok.Snapshot;
                 var history = History.GetValueOrDefault(id) ?? [];
                 if (history.LastOrDefault()?.T > Json.Epoch(now)) history = history.Where(s => s.T <= Json.Epoch(now)).ToSeq();  // the clock was set back
@@ -520,7 +522,7 @@ public sealed partial class AppStore : IAccountList
             Announce(alerts, account);
         }
         if (samples.Count > 0) _ = BestEffort(files.Enqueue(() => usageHistory.Append(samples)));
-        if (countedCheck || !results.Any(r => r.State is AccountState.Ok)) return;
+        if (countedCheck || !accepted) return;
         countedCheck = true;
         OnChecked?.Invoke();
     }

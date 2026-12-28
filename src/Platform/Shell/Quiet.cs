@@ -16,24 +16,36 @@ public sealed partial class Quiet : IDisposable
         last = PopUpWelcome;
         SystemEvents.SessionSwitch += SessionSwitched;
         SystemEvents.UserPreferenceChanged += PreferenceChanged;
+        SystemEvents.PowerModeChanged += PowerChanged;
     }
 
     /// <summary>false in a full-screen app, a presentation, a screen saver, a locked or left session, and the first hour of a new Windows account. Ask right before showing.</summary>
     public bool PopUpWelcome => !locked && Welcome(SHQueryUserNotificationState(out var state), state);
+    public bool Locked => locked;
 
     /// <summary>The session was locked or unlocked, or presentation settings changed. Windows tells nobody when a full-screen app starts or ends.</summary>
     public event Action? Changed;
+    public event Action? Interrupted;
 
     /// <summary>An answer Windows does not give must not silence alerts.</summary>
     internal static bool Welcome(int result, int state) => result < 0 || state == 5;  // QUNS_ACCEPTS_NOTIFICATIONS
 
     private void SessionSwitched(object? sender, SessionSwitchEventArgs e) => window.BeginInvoke(() =>
     {
-        if (e.Reason == SessionSwitchReason.SessionLock) locked = true;
+        if (e.Reason == SessionSwitchReason.SessionLock)
+        {
+            locked = true;
+            Interrupted?.Invoke();
+        }
         else if (e.Reason == SessionSwitchReason.SessionUnlock) locked = false;
         last = PopUpWelcome;
         Changed?.Invoke();
     });
+
+    private void PowerChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Suspend) window.BeginInvoke(() => Interrupted?.Invoke());
+    }
 
     // Comes with every WM_SETTINGCHANGE, which Windows also sends for presentation settings.
     private void PreferenceChanged(object? sender, UserPreferenceChangedEventArgs e) => window.BeginInvoke(() =>
@@ -48,6 +60,7 @@ public sealed partial class Quiet : IDisposable
     {
         SystemEvents.SessionSwitch -= SessionSwitched;
         SystemEvents.UserPreferenceChanged -= PreferenceChanged;
+        SystemEvents.PowerModeChanged -= PowerChanged;
     }
 
     [LibraryImport("shell32.dll")]

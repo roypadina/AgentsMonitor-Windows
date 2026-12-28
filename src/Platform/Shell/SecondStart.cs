@@ -14,6 +14,7 @@ public sealed partial class SecondStart : IDisposable
 {
     private readonly EventWaitHandle signal;
     private readonly RegisteredWaitHandle wait;
+    private int disposed;
 
     public SecondStart(Action again, ShellKeys? keys = null)
     {
@@ -22,7 +23,10 @@ public sealed partial class SecondStart : IDisposable
         var onlyMe = new EventWaitHandleSecurity();
         onlyMe.AddAccessRule(new EventWaitHandleAccessRule(me.User!, EventWaitHandleRights.FullControl, AccessControlType.Allow));
         signal = EventWaitHandleAcl.Create(false, EventResetMode.AutoReset, Name(keys, me), out _, onlyMe);
-        wait = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => window.BeginInvoke(again), null, Timeout.Infinite, executeOnlyOnce: false);
+        wait = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => window.BeginInvoke(() =>
+        {
+            if (Volatile.Read(ref disposed) == 0) again();
+        }), null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
     /// <summary>For the second start, before it ends. The running copy may itself still be starting, so this waits up to <paramref name="patience"/>. false: nobody heard it.</summary>
@@ -47,6 +51,7 @@ public sealed partial class SecondStart : IDisposable
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
         wait.Unregister(null);
         signal.Dispose();
     }

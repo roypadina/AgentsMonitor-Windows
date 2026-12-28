@@ -10,6 +10,8 @@ internal static class Cleanup
     /// <summary>0, or 1 when something could not be removed.</summary>
     public static int Run(AppHome home)
     {
+        using var only = InstanceLock.TryTake(home);
+        if (only is null) return 1;
         var names = StartOptions.Names(home);
         var log = new Log(home);
         var left = 0;

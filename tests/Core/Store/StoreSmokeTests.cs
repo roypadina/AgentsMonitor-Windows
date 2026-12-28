@@ -86,6 +86,8 @@ public sealed partial class StoreSmokeTests
         var request = new Requests();
         var account = new Account { Name = "Work", Kind = new AccountKind.Remote() };
         var store = new AppStore(dirs.Home(), request, request, new MemorySecrets(), clock, () => [account], _ => null);
+        var checks = 0;
+        store.OnChecked = () => checks++;
         try
         {
             await store.Start();
@@ -97,14 +99,17 @@ public sealed partial class StoreSmokeTests
                 var next = await request.NextClaude();  // the new sign-in is asked at once
                 Assert.Empty(store.History);
                 Assert.IsType<AccountState.Idle>(store.States[account.Id]);
+                Assert.Equal(0, checks);
                 next.Reply.SetResult(Snapshot(Now));
                 await Until(() => !store.IsRefreshing);
                 Assert.IsType<AccountState.Ok>(store.States[account.Id]);
+                Assert.Equal(1, checks);
                 return;
             }
             await Until(() => !store.IsRefreshing);
             Assert.Empty(store.History);
             Assert.Empty(store.States);
+            Assert.Equal(0, checks);
         }
         finally { await store.Stop(); }
     });
@@ -215,6 +220,47 @@ public sealed partial class StoreSmokeTests
         finally
         {
             secret.Release.Set();
+            await store.Stop();
+        }
+    });
+
+    [Fact]
+    public Task StoppingSignInWaitsForTheNewAccountAfterTheSecretWrite() => OneThread.Run(async () =>
+    {
+        using var app = new LoginApp();
+        app.Install(new() { Email = "new@example.com" });
+        using var release = new ManualResetEventSlim();
+        var stored = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        app.Secrets.OnWrite = () =>
+        {
+            stored.SetResult();
+            if (!release.Wait(TestTimeout)) throw new TimeoutException();
+        };
+        var requests = new Requests();
+        var store = new AppStore(app.Home, requests, requests, app.Secrets, TimeProvider.System, () => [], _ => null);
+        await store.Start();
+        store.StopPolling();
+        var flow = new SignInFlow(app.SignIn, app.Credentials, store, app.Questions);
+        var signingIn = flow.Start(null, null);
+        try
+        {
+            await stored.Task.WaitAsync(TestTimeout);
+            var stopping = flow.Stop();
+            Assert.False(stopping.IsCompleted);
+            Assert.Empty(store.Accounts);
+            release.Set();
+            await stopping.WaitAsync(TestTimeout);
+            await store.Stop();
+            var account = Assert.Single(new StateFile(app.Home).Load().Accounts!);
+            Assert.Equal(CredentialStore.SecretName(account.Id), Assert.Single(app.Secrets.Inner.Names));
+            await signingIn.WaitAsync(TestTimeout);
+            await flow.Start(null, null, done: () => Assert.Fail("Started again during shutdown"));
+            Assert.Single(app.Secrets.Written);
+        }
+        finally
+        {
+            release.Set();
+            await flow.Stop();
             await store.Stop();
         }
     });

@@ -50,10 +50,12 @@ public abstract record SignInPlan
 /// on even when the sheet that started it closes (the panel hides as soon as the browser comes forward), so the account still gets its login.
 /// On the window's thread.
 /// </summary>
-public sealed class SignInFlow(ClaudeSignIn signIn, CredentialStore credentials, IAccountList list, IQuestions questions)
+public sealed class SignInFlow(ClaudeSignIn signIn, CredentialStore credentials, IAccountList list, IQuestions questions, Func<bool>? canStart = null)
 {
     private static readonly TimeSpan Longest = TimeSpan.FromMinutes(10);
     private CancellationTokenSource cancel = new();
+    private Task<bool?>? saving;
+    private bool stopping;
 
     public bool Running { get; private set; }
     /// <summary>Claude Code has opened its page in the browser.</summary>
@@ -67,13 +69,15 @@ public sealed class SignInFlow(ClaudeSignIn signIn, CredentialStore credentials,
     /// <summary>`accountId` null = add a new account; otherwise replace that account's own login. Ends with the sign-in and never throws; `done` = it worked.</summary>
     public async Task Start(string? expectedEmail, Guid? accountId, string fallbackName = "Claude Account", Action? done = null)
     {
-        if (Running) return;
+        if (Running || stopping || canStart?.Invoke() == false) return;
         (Running, Started, Error, cancel) = (true, false, null, new());
         Changed?.Invoke();
         var stop = cancel.Token;
         try
         {
-            if (await Task.Run(signIn.FindClaude) is not { } claude)
+            var claude = await Task.Run(signIn.FindClaude);
+            if (stop.IsCancellationRequested) return;
+            if (claude is null)
             {
                 Error = @"Claude Code isn't installed where Agents Monitor can find it (~\.local\bin\claude.exe). Install Claude Code, then try again.";
                 return;
@@ -97,26 +101,31 @@ public sealed class SignInFlow(ClaudeSignIn signIn, CredentialStore credentials,
             var id = plan.AccountId;
             bool Exists() => plan is SignInPlan.Append || list.Accounts.Any(a => a.Id == id);
             if (!Exists()) return;
-            await credentials.Store(result.Login, id, replacing: plan is not SignInPlan.Append);
-            if (!Exists())  // removed while the login was being stored
-            {
-                await credentials.Remove(id);
-                return;
-            }
-            var listed = await list.Keep(Apply(plan, list.Accounts), [id]);
+            var listed = await (saving = SaveLogin());
+            if (stopping || listed is null) return;
             done?.Invoke();
-            if (!listed) await questions.Tell(AccountListRules.NotSaved, AccountListRules.NotSavedText);
+            if (!listed.Value) await questions.Tell(AccountListRules.NotSaved, AccountListRules.NotSavedText);
             await list.Refresh();
+
+            async Task<bool?> SaveLogin()
+            {
+                await credentials.Store(result.Login, id, replacing: plan is not SignInPlan.Append);
+                if (Exists()) return await list.Keep(Apply(plan, list.Accounts), [id]);
+                // Removed while the login was being stored.
+                await credentials.Remove(id);
+                return null;
+            }
         }
         catch (Exception e)
         {
-            if (Message(e, expectedEmail) is not { } message) return;
+            if (stopping || Message(e, expectedEmail) is not { } message) return;
             Error = message;
             Changed?.Invoke();
             if (ShouldReport(Viewers, questions.InFront)) await questions.Tell("Sign-in didn't finish", message);
         }
         finally
         {
+            saving = null;
             Running = false;
             Changed?.Invoke();
         }
@@ -124,6 +133,16 @@ public sealed class SignInFlow(ClaudeSignIn signIn, CredentialStore credentials,
 
     /// <summary>Also for the sheet's own Cancel, before it closes: then the sign-in can't finish, or raise an alert, after the sheet is gone. Closing the panel alone lets it finish.</summary>
     public void Cancel() => cancel.Cancel();
+
+    /// <summary>Stops the browser step, but lets a login already on its way to the disk reach the account list.</summary>
+    public async Task Stop()
+    {
+        stopping = true;
+        Cancel();
+        if (saving is not { } committed) return;
+        try { await committed; }
+        catch (Exception) { /* Start handles the save error. */ }
+    }
 
     /// <summary>The failure is shown in the sheet only while one is open and in front; otherwise it needs an alert.</summary>
     internal static bool ShouldReport(int viewers, bool inFront) => viewers <= 0 || !inFront;

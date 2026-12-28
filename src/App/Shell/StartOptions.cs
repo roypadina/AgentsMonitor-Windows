@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using AgentsMonitor.Platform;
-using Microsoft.Win32;
 using PadinaKit;
 
 namespace AgentsMonitor.App;
@@ -59,9 +58,9 @@ internal sealed record StartOptions(AppHome Home, Endpoints Endpoints, bool AtSi
     /// <summary>The event that ends a running copy: set by `--quit`, which the setup uses.</summary>
     public static ShellKeys QuitNames(ShellKeys names) => names with { SecondStart = names.SecondStart.Replace("started-again", "quit", StringComparison.Ordinal), AllSessions = true };
 
-    /// <summary>The event that lets a running copy get the newest version now: set by `--install-update`.</summary>
-    public static ShellKeys UpdateNames(ShellKeys names) => names with { SecondStart = names.SecondStart.Replace("started-again", "install-update", StringComparison.Ordinal) };
+    /// <summary>Setup can reach the owner of the data folder from any session, like Quit.</summary>
+    public static ShellKeys UpdateNames(ShellKeys names) => names with { SecondStart = names.SecondStart.Replace("started-again", "install-update", StringComparison.Ordinal), AllSessions = true };
 
     /// <summary>Where "Start with Windows" is kept. An entry from a made-up home would start the app on the real one at the next sign-in, so it goes where Windows never looks.</summary>
-    public static ShellKeys SignInNames(AppHome home, ShellKeys names) => !home.MadeUp ? names : names with { Root = Registry.CurrentUser.CreateSubKey(@"Software\AgentsMonitor-test") };
+    public static ShellKeys SignInNames(AppHome home, ShellKeys names) => !home.MadeUp ? names : names with { StartupFolder = @"Software\AgentsMonitor-test" };
 }

@@ -211,6 +211,24 @@ public sealed class SignInRulesTests : IDisposable
         Assert.Equal("access-2", (await app.Credentials.For(account, false, Stop)).Token);
     }
 
+    [Fact]
+    public async Task AnUpdateWaitsForTheRenewedLoginToReachDisk()
+    {
+        var server = Server((200, Renewed));
+        var (app, account, name) = Expired(server);
+        app.Secrets.Refuses = "refresh-2";
+        await app.Credentials.For(account, false, Stop);
+
+        await app.Credentials.Finish();  // ordinary quit still makes a best-effort save
+        await Assert.ThrowsAsync<IOException>(() => app.Credentials.Finish(requireSaved: true));
+        Assert.Contains("refresh-1", Stored(app, name));
+
+        app.Secrets.Refuses = null;
+        await app.Credentials.Finish(requireSaved: true);
+        Assert.Contains("refresh-2", Stored(app, name));
+        Assert.Single(server.Requests);
+    }
+
     [Theory]
     [InlineData(403), InlineData(404), InlineData(408)]
     public async Task aFirewallsAnswerIsNotARefusal(int status)

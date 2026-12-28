@@ -31,14 +31,14 @@ internal sealed class Shell : IAlertChannels
     private Task? ending;
     private readonly List<Task> unfinished = [];
 
-    public Shell(Backend backend, Log log)
+    public Shell(Backend backend, Log log, bool preview = false)
     {
         (Backend, this.log) = (backend, log);
         names = StartOptions.Names(backend.Home);
         Alerts = new(() => Store.Settings, this, backend.Ntfy, e => log.Error("alert", e));
         StartWithWindows = new(keys: StartOptions.SignInNames(backend.Home, names));
         Popups = new(Store, this);
-        Kit = new(this);
+        Kit = new(this, preview);
     }
 
     /// <summary>The parts behind the store: sign-ins, secrets, folders.</summary>
@@ -56,13 +56,14 @@ internal sealed class Shell : IAlertChannels
     public StartWithWindows StartWithWindows { get; }
     public NotificationCentre Notifications => notifications ??= new(names);
     public Quiet Quiet => quiet ??= new();
+    public bool IsEnding => ending is not null;
+    public bool IsReady => ready && !IsEnding;
 
     // Start and end
 
-    /// <summary>Opens after a start by Windows at sign-in, or by an update in the background, show nothing.</summary>
-    /// <param name="silent">Such a start: nothing opens.</param>
+    /// <param name="silent">Windows started the app at sign-in, or an update did in the background: nothing opens.</param>
     /// <param name="outcome">What the setup says about an update.</param>
-    public async Task Begin(bool silent, PadinaKit.UpdateOutcome? outcome = null)
+    public async Task Begin(bool silent, PadinaKit.UpdateOutcome? outcome)
     {
         tray = new(Store, this, TogglePanel);
         if (silent) _ = ShowIconAgain();
@@ -76,26 +77,39 @@ internal sealed class Shell : IAlertChannels
         Store.OnFault = e => log.Error("store", e);
         Store.OnBlocked = () => MessageBox.Show($"Agents Monitor can't read its saved accounts yet. Another program may be using the files, or the disk is full:\n\n{Backend.Home.Data}\n\nIt goes on trying.",
             names.AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
-        _ = Quiet;  // it has to see the screen being locked
+        Quiet.Interrupted += Kit.MakeWay;
         Attempt("notifications", () => Notifications.Register(AppIcon.File));
         Attempt("start with Windows", StartWithWindows.FollowMove);
         _ = Watch("leftovers", Backend.SweepLeftovers());
 
         await Store.Start();
-        if (ending is not null) return;
-        ready = true;
-        // Posted: a window that can't be drawn then ends in the log, not this start and every later one.
-        if (whenReady is { } wanted) _ = Dispatcher.CurrentDispatcher.BeginInvoke(wanted);
+        if (IsEnding) return;
         // A start at sign-in must not use up the Welcome window.
-        var welcomed = Json.Bool(Kept(WelcomeKey)) == true;
-        var ranBefore = welcomed || Json.Bool(Kept(OldShownKey)) == true;
-        if (!silent && !welcomed)
-        {
-            Keep(WelcomeKey, true);
-            _ = Dispatcher.CurrentDispatcher.BeginInvoke(() => WelcomeWindow.Show(this));
-        }
-        Kit.Begin(outcome, ranBefore, silent);  // the guide waits for Welcome
+        var ranBefore = Json.Bool(Kept(WelcomeKey)) == true || Json.Bool(Kept(OldShownKey)) == true;
+        await Kit.Begin(outcome, ranBefore, silent);
+        if (IsEnding) return;
+        ready = true;
+        // Posted: a window that can't be drawn ends in the log, not this start and every later one.
+        if (!silent) _ = Dispatcher.CurrentDispatcher.BeginInvoke(() => ShowWelcome());
+        if (whenReady is { } wanted) _ = Dispatcher.CurrentDispatcher.BeginInvoke(() => WhenReady(wanted));
+        whenReady = null;
     }
+
+    public void UserOpenedApp() => WhenReady(() =>
+    {
+        Kit.Guide.UserOpenedApp();
+        if (!ShowWelcome()) OpenSettings();
+    });
+
+    private bool ShowWelcome()
+    {
+        if (!IsReady || Json.Bool(Kept(WelcomeKey)) == true) return false;
+        WelcomeWindow.Show(this);
+        if (!IsEnding) Keep(WelcomeKey, true);
+        return true;
+    }
+
+    public void InstallUpdate() => WhenReady(Kit.InstallUpdate);
 
     /// <summary>The icon and the windows go at once; the program ends when everything is saved.</summary>
     public async void Quit()
@@ -131,11 +145,17 @@ internal sealed class Shell : IAlertChannels
     /// <summary>The app is ending. A start from now on must become a copy of its own.</summary>
     public event Action? Ending;
 
-    private Task End() => ending ??= Finish();
+    private Task End()
+    {
+        if (ending is not null) return ending;
+        ending = Dispatcher.CurrentDispatcher.InvokeAsync(Finish, DispatcherPriority.Send).Task.Unwrap();
+        Ending?.Invoke();
+        Backend.EndSignIns();
+        return ending;
+    }
 
     private async Task Finish()
     {
-        Ending?.Invoke();
         ClosePanel();
         Popups.CloseAll();
         Kit.Dispose();
@@ -174,12 +194,13 @@ internal sealed class Shell : IAlertChannels
     /// <summary>In the user's browser. https only: some addresses come from a server.</summary>
     public void OpenAddress(Uri address)
     {
-        if (address is not { IsAbsoluteUri: true, Scheme: "https" }) return;
+        if (IsEnding || address is not { IsAbsoluteUri: true, Scheme: "https" }) return;
         Attempt("browser", () => Process.Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true })?.Dispose());
     }
 
     public void SignInAgain(Guid accountId)
     {
+        if (!Ready(() => SignInAgain(accountId))) return;
         ClosePanel();
         SignInAgainSheet.Show(Store, this, accountId);
     }
@@ -189,6 +210,7 @@ internal sealed class Shell : IAlertChannels
 
     private void Report(PadinaKit.FeedbackKind kind)
     {
+        if (!Ready(() => Report(kind))) return;
         ClosePanel();
         Kit.MakeWay();
         Kit.Cards.Report.Show(kind);
@@ -196,6 +218,7 @@ internal sealed class Shell : IAlertChannels
 
     public void Support()
     {
+        if (!Ready(Support)) return;
         ClosePanel();
         Kit.MakeWay();
         Kit.Cards.OpenTip();
@@ -281,10 +304,15 @@ internal sealed class Shell : IAlertChannels
     }
 
     // Before the saved state is there a screen would show, and keep, an empty one: the last wish waits.
+    public void WhenReady(Action wish)
+    {
+        if (Ready(wish)) wish();
+    }
+
     private bool Ready(Action wish)
     {
-        if (!ready && ending is null) whenReady = wish;
-        return ready && ending is null;
+        if (!ready && !IsEnding) whenReady = wish;
+        return IsReady;
     }
 
     private void Attempt(string part, Action action)

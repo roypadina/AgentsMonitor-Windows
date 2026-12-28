@@ -15,6 +15,7 @@ internal static class WelcomeWindow
 
     public static void Show(Shell shell)
     {
+        if (shell.IsEnding) return;
         if (window is { } open)
         {
             open.Bring();
@@ -52,7 +53,7 @@ internal static class WelcomeWindow
             Row(PDGlyph.People, "Your accounts are found for you.",
                 "Claude Code and Codex logins on this PC are added automatically and read only to ask each provider for your usage. Add more, and Gemini, in Settings › Accounts."),
             Row("\uE897", "Icon missing?",
-                "New icons hide behind the ^ arrow at the corner of the taskbar. Drag the icon out, or go to Windows Settings › Personalization › Taskbar. Opening Agents Monitor again from the Start menu opens Settings."),
+                "New icons hide behind the ^ arrow at the corner of the taskbar. Drag the icon out, or go to Windows Settings › Personalization › Taskbar. After Welcome, opening Agents Monitor again from the Start menu opens Settings."),
             new PDGroup("", startup),
             new PDGroup("", new PDLine("Free and open source",
                 "If Agents Monitor saves you time, a coffee on Ko-fi keeps the next one coming.",

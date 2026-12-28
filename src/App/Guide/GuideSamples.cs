@@ -117,7 +117,7 @@ internal static class GuideSamples
         var clock = new SampleClock(now);
         var log = new Log(home);
         using var backend = new Backend(home, Endpoints.Test(home, new("http://127.0.0.1:9/")), new NoSecrets(), new Questions(), clock, log);
-        var shell = new Shell(backend, log);
+        var shell = new Shell(backend, log, preview: true);
         using var kit = shell.Kit;
         FillAccounts(shell.Store, home, now);
         return Fit(draw(shell, now));

@@ -11,6 +11,7 @@ namespace AgentsMonitor.App;
 internal sealed class KitParts : IDisposable
 {
     public const string Slug = "agentsmonitor-windows", Repository = "https://github.com/roypadina/AgentsMonitor-Windows";
+    public const string SupporterNote = "Tipped on Ko-fi? Add your Ko-fi name and your request goes to the front of my queue.";
     // The version alone tells two releases apart; the relay wants a number beside it.
     private const int Build = 1;
     private const string AlertsSentKey = "alertsSent", LastAlertKey = "lastAlertAt", ChecksKey = "usageChecks", InstalledKey = "installedAt";
@@ -21,12 +22,13 @@ internal sealed class KitParts : IDisposable
     private readonly DispatcherTimer quarter = new() { Interval = TimeSpan.FromMinutes(15) };
     private readonly DispatcherTimer calm = new() { Interval = TimeSpan.FromSeconds(10) };
     private bool begun;
+    private DateTimeOffset? plannedCard;
 
-    public KitParts(Shell shell)
+    public KitParts(Shell shell, bool preview)
     {
         this.shell = shell;
         App = KitApp.From(typeof(KitParts).Assembly, "Agents Monitor", Slug, Repository, shell.Backend.Home.Data);
-        store = KitStore.For(App);
+        store = preview ? new KitStore(null) : KitStore.For(App);
         var window = Dispatcher.CurrentDispatcher;
         Updater = new(App, store, new(() => shell.Backend.BusyWith, shell.Backend.Settle, shell.Quit,
             action => window.BeginInvoke(action), Unused));
@@ -35,7 +37,8 @@ internal sealed class KitParts : IDisposable
             appSettings: () => AgentsMonitor.UsageFacts.Settings(shell.Store, shell.StartsWithWindows));
         Guide = new(App, store, new(GuidePages.Tour, GuidePages.News, () => WelcomeWindow.IsShowing || shell.ShowsWindow));
         Guide.OpenedByUser += news => Usage.Count(news ? UsageCounter.WhatsNewOpened : UsageCounter.GuideOpened);
-        Cards = new(App, store, Usage, new("https://ko-fi.com/roypadina"), Build, () => AgentsMonitor.UsageFacts.Diagnostics(shell.Store));
+        Cards = new(App, store, Usage, new("https://ko-fi.com/roypadina"), Build, () => AgentsMonitor.UsageFacts.Diagnostics(shell.Store),
+            supporterNote: SupporterNote);
         quarter.Tick += (_, _) => SendUsage();
         calm.Tick += (_, _) => TryCard();
     }
@@ -48,12 +51,13 @@ internal sealed class KitParts : IDisposable
 
     /// <param name="ranBefore">This PC had the app before: What's New is for it, the tour is not.</param>
     /// <param name="silent">Windows or an update in the background started the app: nothing opens.</param>
-    public void Begin(UpdateOutcome? outcome, bool ranBefore, bool silent)
+    public async Task Begin(UpdateOutcome? outcome, bool ranBefore, bool silent)
     {
         begun = true;
         if (store.Date(InstalledKey) is null) store.Set(InstalledKey, shell.Clock.GetUtcNow());
         // The setup's news first: a version that failed must not install itself again.
-        _ = Updater.ApplyOutcome(outcome);
+        if (outcome is not null) await Updater.ApplyOutcome(outcome);
+        if (shell.IsEnding) return;
         Updater.Start();
         Usage.Start(shell.Clock.GetUtcNow());
         Guide.Start(ranBefore, silent);
@@ -65,7 +69,7 @@ internal sealed class KitParts : IDisposable
     public async void InstallUpdate()
     {
         await Updater.CheckNow();
-        await Updater.Install();
+        if (!shell.IsEnding) await Updater.Install();
     }
 
     /// <summary>One round of checks that brought numbers.</summary>
@@ -89,6 +93,7 @@ internal sealed class KitParts : IDisposable
     public void MakeWay()
     {
         calm.Stop();
+        plannedCard = null;
         Cards.Close();
     }
 
@@ -96,13 +101,19 @@ internal sealed class KitParts : IDisposable
     public void PanelClosed(TimeSpan open)
     {
         calm.Stop();
-        if (begun && open >= TimeSpan.FromSeconds(2) && shell.Store.IsCalm) calm.Start();
+        plannedCard = null;
+        if (!shell.IsReady || shell.Quiet.Locked || open < TimeSpan.FromSeconds(2) || !shell.Store.IsCalm) return;
+        plannedCard = shell.Clock.GetUtcNow();
+        calm.Start();
     }
 
     private void TryCard()
     {
         calm.Stop();
         var now = shell.Clock.GetUtcNow();
+        var age = now - plannedCard ?? TimeSpan.MaxValue;
+        plannedCard = null;
+        if (!shell.IsReady || shell.Quiet.Locked || age < TimeSpan.Zero || age >= TimeSpan.FromSeconds(30)) return;
         var numbers = shell.Store;
         Cards.MaybeShow(new(now, store.Date(InstalledKey), App.Version, Checks, Checks,
             Calm: !numbers.IsRefreshing && numbers.IsCalm && !numbers.SpentExtraUsageToday(now) && DesktopQuiet.Read().Settled)

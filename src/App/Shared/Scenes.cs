@@ -29,7 +29,7 @@ internal static class Scenes
         // Port 9 of this computer: a request a screen makes by itself fails at once.
         var backend = new Backend(home, Endpoints.Test(home, new("http://127.0.0.1:9/")), new NoSecrets(), new Questions(), clock, new(home));
         Fill(backend.Store, d);
-        return new(backend.Store, new Shell(backend, new Log(home)), Opened(Json.Obj(d, "ui")));
+        return new(backend.Store, new Shell(backend, new Log(home), preview: true), Opened(Json.Obj(d, "ui")));
     }
 
     /// <summary>One of the made-up alerts: "warning", "critical", "money", "plain", "openai".</summary>

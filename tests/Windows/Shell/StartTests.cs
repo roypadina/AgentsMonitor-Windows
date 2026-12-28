@@ -98,12 +98,11 @@ public sealed class StartTests : IDisposable
         File.WriteAllText(home.File("state.json"), "{}");
 
         var names = StartOptions.SignInNames(home, StartOptions.Names(home));
-        using var root = names.Root;
         var startup = new StartWithWindows(keys: names);
         try
         {
             startup.TurnOn();
-            using var run = root.OpenSubKey(ShellKeys.Run)!;
+            using var run = names.Root.OpenSubKey($@"{names.StartupFolder}\{ShellKeys.Run}")!;
             Assert.NotNull(run.GetValue(names.AppName));
 
             Sta.Run(() => Assert.Equal(0, Cleanup.Run(home)));
@@ -114,6 +113,108 @@ public sealed class StartTests : IDisposable
         }
         finally { startup.TurnOff(); }
     }
+
+    [Fact]
+    public void CleanupLeavesTheRunningCopyAlone()
+    {
+        var home = dirs.Home();
+        using var only = InstanceLock.TryTake(home);
+        Assert.NotNull(only);
+        Directory.CreateDirectory(home.File("sign-in"));
+        var unfinished = home.File("sign-in", "unfinished.json");
+        File.WriteAllText(unfinished, "{}");
+
+        Assert.Equal(1, Cleanup.Run(home));
+        Assert.Equal("{}", File.ReadAllText(unfinished));
+        Assert.False(Directory.Exists(home.File("log")));
+    }
+
+    [Fact]
+    public void QuitWithoutACopyReturnsEvenBeforeTheDataFolderExists()
+    {
+        var home = dirs.Home();
+        Assert.Equal(0, Program.TellQuit(home, StartOptions.QuitNames(StartOptions.Names(home))));
+        Assert.False(Directory.Exists(home.Data));
+    }
+
+    [Fact]
+    public void QuitWaitsForTheStartingCopysEvent() => Sta.Run(async () =>
+    {
+        var home = dirs.Home();
+        using var only = InstanceLock.TryTake(home);
+        Assert.NotNull(only);
+        var names = StartOptions.QuitNames(StartOptions.Names(home));
+        var quitting = Task.Run(() => Program.TellQuit(home, names));
+        await Task.Delay(200);
+        Assert.False(quitting.IsCompleted);
+        var told = new TaskCompletionSource();
+        using var quit = new SecondStart(told.SetResult, names);
+        Assert.Equal(0, await quitting.WaitAsync(TimeSpan.FromSeconds(5)));
+        await told.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InstallWaitsForAcceptanceOrTakesOverFromAnEndingCopy(bool ending) => Sta.Run(async () =>
+    {
+        var home = dirs.Home();
+        var names = StartOptions.Names(home);
+        using var only = InstanceLock.TryTake(home);
+        Assert.NotNull(only);
+        var told = new TaskCompletionSource();
+        using var update = new SecondStart(() => told.TrySetResult(), StartOptions.UpdateNames(names));
+        var options = new StartOptions(home, Endpoints.Real, false) { Order = "--install-update" };
+        var starting = Task.Run(() => Program.TakeOrHandOver(options, names, out _));
+        await told.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(starting.IsCompleted);
+        var file = Assert.Single(UpdateStart.Pending(home));
+        Assert.True(UpdateStart.Read(file).Install);
+        if (ending)
+        {
+            update.Dispose();
+            only.Dispose();
+            using var next = await starting.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.NotNull(next);
+            Assert.Equal(file, Assert.Single(UpdateStart.Pending(home)));
+        }
+        else
+        {
+            File.Delete(file);  // the running copy takes the request when its store is ready
+            Assert.Null(await starting.WaitAsync(TimeSpan.FromSeconds(5)));
+        }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASecondStartLeavesItsOutcomeAndQuietFlag(bool silent) => Sta.Run(async () =>
+    {
+        var home = dirs.Home();
+        var names = StartOptions.Names(home);
+        using var only = InstanceLock.TryTake(home);
+        Assert.NotNull(only);
+        var told = new TaskCompletionSource();
+        using var update = new SecondStart(() => told.TrySetResult(), StartOptions.UpdateNames(names));
+        using var again = new SecondStart(() => Assert.Fail("Update outcomes use their own event"), names);
+        var outcome = new UpdateOutcome("1.2.3", Failed: silent);
+        var options = new StartOptions(home, Endpoints.Real, silent) { Outcome = outcome };
+        Assert.Null(await Task.Run(() => Program.TakeOrHandOver(options, names, out _)).WaitAsync(TimeSpan.FromSeconds(5)));
+        await told.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(new UpdateStart(outcome, silent, Install: false), UpdateStart.Read(Assert.Single(UpdateStart.Pending(home))));
+    });
+
+    [Fact]
+    public void APreviewKeepsItsKitStateInMemory() => Sta.Run(() =>
+    {
+        var home = dirs.Home();
+        var log = new Log(home);
+        using var backend = new Backend(home, Endpoints.Real, new MemorySecrets(), new Questions(), TimeProvider.System, log);
+        var shell = new Shell(backend, log, preview: true);
+        using var kit = shell.Kit;
+        kit.Checked();
+        Assert.False(Directory.Exists(home.Data));
+    });
 
     [Fact]
     public void TheSecondStartGetsNoLockAndReachesTheFirst()

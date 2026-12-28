@@ -24,7 +24,7 @@ public sealed class StartWithWindows(string? exe = null, ShellKeys? keys = null)
         {
             // An entry for a copy in another folder does not start this one.
             if (!string.Equals(Entry, command, StringComparison.OrdinalIgnoreCase)) return SignInStart.Off;
-            using var switches = keys.Root.OpenSubKey(ShellKeys.RunSwitches);
+            using var switches = keys.Root.OpenSubKey(InRegistry(ShellKeys.RunSwitches));
             // Windows documents this nowhere: an odd first byte means switched off.
             return switches?.GetValue(keys.AppName) is byte[] { Length: > 0 } choice && (choice[0] & 1) == 1 ? SignInStart.SwitchedOffInTaskManager : SignInStart.On;
         }
@@ -33,13 +33,13 @@ public sealed class StartWithWindows(string? exe = null, ShellKeys? keys = null)
     /// <summary>Leaves the user's switch in Task Manager alone, so look at <see cref="State"/> after it.</summary>
     public void TurnOn()
     {
-        using var run = keys.Root.CreateSubKey(ShellKeys.Run);
+        using var run = keys.Root.CreateSubKey(InRegistry(ShellKeys.Run));
         run.SetValue(keys.AppName, command);
     }
 
     public void TurnOff()
     {
-        using var run = keys.Root.OpenSubKey(ShellKeys.Run, writable: true);
+        using var run = keys.Root.OpenSubKey(InRegistry(ShellKeys.Run), writable: true);
         run?.DeleteValue(keys.AppName, throwOnMissingValue: false);
     }
 
@@ -53,8 +53,10 @@ public sealed class StartWithWindows(string? exe = null, ShellKeys? keys = null)
     {
         get
         {
-            using var run = keys.Root.OpenSubKey(ShellKeys.Run);
+            using var run = keys.Root.OpenSubKey(InRegistry(ShellKeys.Run));
             return run?.GetValue(keys.AppName) as string;
         }
     }
+
+    private string InRegistry(string path) => keys.StartupFolder is { } folder ? $@"{folder}\{path}" : path;
 }
