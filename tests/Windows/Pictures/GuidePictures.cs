@@ -1,31 +1,35 @@
+using System.Reflection;
 using System.Windows;
-using System.Windows.Controls;
 using AgentsMonitor.App;
 using PadinaDesign;
+using PadinaKit;
 
 namespace AgentsMonitor.Tests;
 
 public sealed class GuidePictures
 {
-    // GuideView is internal to PadinaKit. Use the same page width and picture frame here.
-    private const double PageWidth = 560, PictureHeight = 250;
-
     public static TheoryData<string> Ids => new(GuidePages.Tour.Select(page => page.Id));
 
+    /// <summary>The whole page as the user sees it: the text has to fit too.</summary>
     [Theory]
     [MemberData(nameof(Ids))]
-    public Task Picture(string id) => WpfHost.Run(() =>
-    {
-        var page = GuidePages.Tour.Single(page => page.Id == id);
-        WpfHost.Save("guide-" + id, () => new Border
-        {
-            Child = page.Art(), Margin = new Thickness(24, 24, 24, 0), Height = PictureHeight,
-            CornerRadius = new CornerRadius(PDRadius.Group), BorderThickness = new Thickness(1), ClipToBounds = true,
-        }.Color(Border.BackgroundProperty, PDColor.Hero).Color(Border.BorderBrushProperty, PDColor.Stroke), PageWidth);
-    });
+    public Task Page(string id) => WpfHost.Run(() => WpfHost.Save("guide-" + id, () => View(GuidePages.Tour, id), 560, 560));
 
     [Fact]
     public Task Welcome() => WpfHost.Run(() =>
         WpfHost.Save("welcome", () => WelcomeWindow.Content(new PDToggle("Start with Windows", false, _ => { }),
             () => { }, () => { }, () => { }), WelcomeWindow.Width));
+
+    // The kit shows its view only in its own window.
+    private static FrameworkElement View(IReadOnlyList<GuidePage> pages, string id)
+    {
+        var kit = typeof(Guide).Assembly;
+        var labels = Array.CreateInstance(kit.GetType("PadinaKit.GuideLabel", throwOnError: true)!, pages.Count);
+        for (var i = 0; i < pages.Count; i++)
+            labels.SetValue(Activator.CreateInstance(labels.GetType().GetElementType()!, Any, null, [null, null], null), i);
+        return (FrameworkElement)Activator.CreateInstance(kit.GetType("PadinaKit.GuideView", throwOnError: true)!, Any, null,
+            ["Agents Monitor", pages, labels, pages.ToList().FindIndex(p => p.Id == id), false, (Action)(() => { }), (Action<string>)(_ => { })], null)!;
+    }
+
+    private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 }

@@ -64,12 +64,7 @@ internal static class WelcomeWindow
 
     private static FrameworkElement Row(string glyph, string title, string detail)
     {
-        var badge = new Border
-        {
-            Width = 32, Height = 32, CornerRadius = new CornerRadius(16), VerticalAlignment = VerticalAlignment.Top,
-            Child = Icon(glyph, 16, PDColor.RoleInk(PDRole.News))
-        }.Color(Border.BackgroundProperty, PDColor.RolePill(PDRole.News)).Margin(0, 0, 12);
-        return Fill(V(2, Said(title, PDFont.Title, wrap: true), Detail(detail)), left: badge);
+        return Fill(V(2, Said(title, PDFont.Title, wrap: true), Detail(detail)), left: new PDSign(PDRole.News, new PDIcon(glyph)).Margin(0, 0, 12));
     }
 
     private static TextBlock Detail(string words) => Said(words, PDFont.Body, PDColor.SecondaryInk, wrap: true);

@@ -80,7 +80,7 @@ internal static class GuideSamples
 
     internal static FrameworkElement ApiSpend() => Draw((shell, now) =>
     {
-        const string id = "example-agent";
+        const string id = "my-agent";
         var store = shell.Store;
         Seq<OpenRouterKeyConfig> keys = [new() { Id = id, Source = KeySource.Managed, Nickname = id }];
         Set(store, nameof(AppStore.OpenRouterKeys), keys);
@@ -98,11 +98,12 @@ internal static class GuideSamples
 
     internal static FrameworkElement Menu() => Draw((shell, now) =>
     {
-        // Use the menu's own template and entries without opening a popup or keeping its commands.
-        var entries = StatusTray.Menu(shell).Select(entry => entry is null ? null : entry with { Run = () => { }, Enabled = true });
-        var menu = PDMenu.Make(entries);
-        menu.Width = 250;
-        menu.FontFamily = PDFont.TextFamily;
+        // The menu's own entries. WPF shows a real menu only in a window of its own.
+        var menu = Box(V(0, StatusTray.Menu(shell).Select(entry => entry is null
+            ? new Border { Height = 1 }.Color(Border.BackgroundProperty, PDColor.Stroke).Margin(0, 4, 0, 4)
+            : (UIElement)Fill(Said(entry.Title, PDFont.Body).Margin(12, 5, 24, 5), right: Text(entry.Key, PDFont.Body, PDColor.SecondaryInk).Margin(0, 5, 12, 5))).ToArray()),
+            PDColor.Window, PDRadius.Group, 0, 4, PDColor.Stroke);
+        menu.Width = 290;
         var tray = Tray(shell.Store, now);
         tray.HorizontalAlignment = HorizontalAlignment.Right;
         return V(2, menu, tray);
