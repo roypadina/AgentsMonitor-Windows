@@ -1,0 +1,115 @@
+using System.Diagnostics.Tracing;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using AgentsMonitor.App;
+using PadinaDesign;
+
+namespace AgentsMonitor.Tests;
+
+public sealed class GuideTests
+{
+    [Fact]
+    public void TourCopyMatchesTheMacOrder()
+    {
+        var tour = GuidePages.Tour;
+        Assert.Equal(MacIds(), tour.Select(page => page.Id));
+        Assert.Equal(tour.Count, tour.Select(page => page.Id).Distinct(StringComparer.Ordinal).Count());
+        Assert.All(tour, page =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(page.Title));
+            Assert.False(string.IsNullOrWhiteSpace(page.Text));
+            Assert.False(string.IsNullOrWhiteSpace(page.Picture));
+            Assert.Equal("1.0", page.Introduced);
+            Assert.Null(page.Updated);
+            Assert.Null(page.Changed);
+        });
+        Assert.Empty(GuidePages.News);
+    }
+
+    [Fact]
+    public Task TourArtDrawsTwiceWithoutRequestsOrFiles() => WpfHost.Run(async () =>
+    {
+        using var requests = new Requests();
+        var folders = SampleFolders();
+        try
+        {
+            foreach (var page in GuidePages.Tour)
+            {
+                PDLook.Use(false);
+                var light = page.Art();
+                await Draw(light);
+                PDLook.Use(true);
+                var dark = page.Art();
+                Assert.NotSame(light, dark);
+                await Draw(dark);
+            }
+        }
+        finally { PDLook.Use(false); }
+
+        Assert.Equal(0, requests.Started);
+        Assert.Equal(folders, SampleFolders());
+    });
+
+    private static async Task Draw(FrameworkElement art)
+    {
+        Assert.False(art.IsHitTestVisible);
+        Assert.False(art.Focusable);
+        Assert.Equal(KeyboardNavigationMode.None, KeyboardNavigation.GetTabNavigation(art));
+
+        var frame = new Border { Width = 510, Height = 248, Child = art };
+        using var source = new HwndSource(new HwndSourceParameters("guide-test")
+        {
+            Width = 510, Height = 248, WindowStyle = unchecked((int)0x80000000),
+            PositionX = -32000, PositionY = -32000,
+        }) { RootVisual = frame };
+        var size = new Size(frame.Width, frame.Height);
+        frame.Measure(size);
+        frame.Arrange(new Rect(size));
+        await WpfHost.Settle();
+        frame.UpdateLayout();
+        Assert.InRange(art.ActualWidth, 1, frame.Width);
+        Assert.InRange(art.ActualHeight, 1, frame.Height);
+        var picture = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
+        picture.Render(frame);
+        var pixels = new byte[picture.PixelWidth * picture.PixelHeight * 4];
+        picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
+        Assert.Contains(pixels, value => value > 0);
+    }
+
+    private static string[] SampleFolders() => Directory.GetFileSystemEntries(Path.GetTempPath(), GuideSamples.FolderPrefix + "*").Order().ToArray();
+
+    private static string[] MacIds()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var path = Path.Combine(dir.FullName, "external", "AgentsMonitor", "AgentsMonitor", "GuideContent.swift");
+            if (File.Exists(path))
+                return Regex.Matches(File.ReadAllText(path), "GuidePage\\(tour: \"([^\"]+)\"")
+                    .Select(match => match.Groups[1].Value).ToArray();
+        }
+        return ["menu-bar", "popover", "graphs", "alerts", "alert-style", "accounts", "api-spend", "menu"];
+    }
+
+    private sealed class Requests : EventListener
+    {
+        private int started;
+        public int Started => Volatile.Read(ref started);
+
+        protected override void OnEventSourceCreated(EventSource source)
+        {
+            if (source.Name == "System.Net.Http") EnableEvents(source, EventLevel.Informational);
+        }
+
+        protected override void OnEventWritten(EventWrittenEventArgs e)
+        {
+            if (e.EventName == "RequestStart")
+                Interlocked.Increment(ref started);
+        }
+    }
+}

@@ -1,10 +1,42 @@
+using System.Windows;
 using PadinaKit;
 
 namespace AgentsMonitor.App;
 
-/// <summary>`GuideContent.swift`: the tour, and What's New from the second Windows version on.</summary>
+/// <summary>The eight tour pages from GuideContent.swift, in the same order.</summary>
 internal static class GuidePages
 {
-    public static readonly IReadOnlyList<GuidePage> Tour = [];
+    public static readonly IReadOnlyList<GuidePage> Tour =
+    [
+        Page("menu-bar", "Agents Monitor lives in the tray",
+            "The tray icon shows one coloured mark per account: green with room, orange from the warning level, red at the limit. The number is one account’s usage, by default the one with the most room. Click to open the panel. Press Ctrl+R in the panel to refresh.",
+            "The tray icon with a number above three coloured marks, and the panel open beside it.", GuideSamples.TrayAndPanel),
+        Page("popover", "Every limit at a glance",
+            "Each account is a card with small bars for its 5h, 7d and per-model limits and the reset time under each: orange from the warning level, red at the limit. An account that needs you shows why in place of its bars.",
+            "Three account cards with 5h, 7d and per-model bars and reset times, one bar orange.", GuideSamples.Cards),
+        Page("graphs", "Details in the card",
+            "Click an account’s card to open it in place: each limit with its reset date and pace, History over a day, week or month, and extra usage per day or month when available. Every card closes again when the panel closes.",
+            "An open account card with limits and History graphs, with Day, Week and Month choices.", GuideSamples.Graphs),
+        Page("alerts", "Warned before a limit runs out",
+            "At 80% and again at 95%, you get a notification and a toast with sound, or an ntfy push to your phone. Change both levels in Settings › Alerts, and pick Windows alerts or ntfy alerts per account. Several toasts at once arrive as one group.",
+            "A group of two alerts: a critical one open, a warning below it.", GuideSamples.Alerts),
+        Page("alert-style", "Choose how alerts look",
+            "A limit alert starts as a Meter: the % used on a bar, the limit and when it resets. Settings › Alert Style picks a style for warnings and one for critical alerts, with Preview and Restore Defaults. Point at a toast to keep it. Click a single toast to close it, or use Dismiss All for a group.",
+            "A warning Meter and a critical Meter beside Settings › Alert Style.", GuideSamples.AlertStyles),
+        Page("accounts", "Your accounts are found for you",
+            "Claude Code and Codex logins on this PC are added by themselves. In Settings › Accounts, + › Claude Account… lists your other Claude Code profiles. Rename an account, or choose where it shows with Show in.",
+            "The accounts list in Settings with one account selected and its Show in setting.", GuideSamples.Accounts),
+        Page("api-spend", "Watch API spend too",
+            "Settings › OpenRouter tracks your OpenRouter keys and balance, with spend alerts; Settings › Anthropic API tracks your Console keys. Click a section header to expand it and a key for its graph. Settings › API Keys picks which keys show.",
+            "OpenRouter balance and key spend, with the Anthropic API section collapsed to its total.", GuideSamples.ApiSpend),
+        Page("menu", "Right-click for the rest",
+            "Right-click the tray icon for Check for Updates, Settings, About Agents Monitor, Report a Bug, Request a Feature and the Agents Monitor Guide.",
+            "The tray icon’s right-click menu.", GuideSamples.Menu)
+    ];
+
+    // What's New starts with the second public Windows version.
     public static readonly IReadOnlyList<GuidePage> News = [];
+
+    private static GuidePage Page(string id, string title, string text, string picture, Func<FrameworkElement> art) =>
+        new() { Id = id, Introduced = "1.0", Title = title, Text = text, Picture = picture, Art = art };
 }
