@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using AgentsMonitor.Platform;
 using PadinaDesign;
 using static PadinaDesign.PD;
@@ -17,10 +18,12 @@ internal static class GuideSamples
 
     internal static FrameworkElement TrayAndPanel() => Draw((shell, _) =>
     {
-        var panel = new PanelView(shell.Store, shell, new PanelState(), capped: false);
+        var panel = new PanelView(shell.Store, shell, new PanelState(), capped: false) { Width = double.NaN };
+        var frame = Frame(panel);
+        frame.Effect = new DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Opacity = 0.36 };
         var tray = Tray(shell.Store, shell.Clock.GetUtcNow());
         tray.HorizontalAlignment = HorizontalAlignment.Right;
-        return V(6, Frame(panel), tray);
+        return V(6, frame, tray);
     });
 
     internal static FrameworkElement Cards() => Draw((shell, _) =>
@@ -30,22 +33,32 @@ internal static class GuideSamples
     {
         var store = shell.Store;
         var account = store.Accounts[0];
-        var numbers = store.States[account.Id].Numbers!;
+        var numbers = new UsageSnapshot(store.States[account.Id].Numbers!.Limits.Take(2), null, now);
+        Set(store, nameof(AppStore.States), store.States.SetItem(account.Id, new AccountState.Ok(numbers)));
+        store.Settings = store.Settings with
+        {
+            Look = store.Settings.Look with
+            {
+                Chevron = ChevronMode.Always, ResetPlacement = ResetPlacement.Hidden,
+                DetailLimits = false, DetailExtraUsage = false
+            }
+        };
         var history = Enumerable.Range(0, 49).Select(halfHours =>
         {
             var at = now.AddHours((halfHours - 48) / 2d);
             var session = 8 * ((halfHours + 2) % 10);
             var sample = new UsageSnapshot([
                 new LimitInfo("session", session),
-                new LimitInfo("weekly_all", 29 + halfHours / 4),
-                new LimitInfo("weekly_scoped", 12 + halfHours / 4, model: "Fast")
+                new LimitInfo("weekly_all", 29 + halfHours / 4)
             ], null, at);
             return UsageSample.From(account.Id, halfHours == 48 ? numbers : sample, at);
         }).ToSeq();
         Set(store, nameof(AppStore.History), ImmutableDictionary<Guid, Seq<UsageSample>>.Empty.Add(account.Id, history));
 
         var panel = new PanelState { Expanded = [account.Id] };
-        return Frame(AccountCards.Build(store, shell, panel, () => [account]).Margin(10, 10, 10, 10));
+        var card = AccountCards.Build(store, shell, panel, () => [account]);
+        card.Width = 460;
+        return card;
     });
 
     internal static FrameworkElement Alerts()
@@ -61,21 +74,36 @@ internal static class GuideSamples
 
     internal static FrameworkElement AlertStyles() => Draw((shell, now) =>
     {
-        var meters = V(10,
-            PDPopup.MakeContent(PopupStyles.Single(Alert(critical: false, now), PopupStyle.Meter, now)),
-            PDPopup.MakeContent(PopupStyles.Single(Alert(critical: true, now), PopupStyle.Meter, now)));
-        meters.Width = PopupStyles.NoticeWidth;
-        var notices = new Viewbox { Width = 196, Child = meters, VerticalAlignment = VerticalAlignment.Center };
-        var settings = Settings("Alert Style", AlertStylePage.Build(shell.Store, shell));
-        return H(14, notices, settings);
+        var meters = V(8, Meter("Warning alerts · Meter", critical: false), Meter("Critical alerts · Meter", critical: true));
+        var settings = new Viewbox
+        {
+            Width = 224, Child = Settings("Alert Style", AlertStylePage.Build(shell.Store, shell)),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        return H(12, meters, settings);
+
+        FrameworkElement Meter(string caption, bool critical)
+        {
+            var toast = PDPopup.MakeContent(PopupStyles.Single(Alert(critical, now), PopupStyle.Meter, now));
+            toast.Width = PopupStyles.NoticeWidth;
+            return V(4, Text(caption, PDFont.SmallStrong, PDColor.SecondaryInk), new Viewbox { Width = 248, Child = toast });
+        }
     });
 
     internal static FrameworkElement Accounts() => Draw((shell, _) =>
     {
-        var list = (PDPane)AccountsPage.Build(shell.Store, shell);
-        // Keep the list and Show in large enough to read.
-        list.MaxHeight = 300;
-        return Settings("Accounts", list);
+        var store = shell.Store;
+        var page = (PDPane)AccountsPage.Build(store, shell);
+        // Use the page's list and buttons with just the three settings shown in the guide.
+        var stack = (PDStack)page.Content;
+        var list = (PDGroup)stack.Children[0];
+        stack.Children.Remove(list);
+        var account = store.Accounts[0];
+        var options = new PDGroup("",
+            new PDPicker<Placement>("Show in", Enum.GetValues<Placement>().Select(p => (p, p.Label())), account.Placement, _ => { }),
+            new PDToggle("Windows alerts", account.DesktopAlerts, _ => { }),
+            new PDToggle("ntfy alerts", account.NtfyEnabled, _ => { }));
+        return Frame(V(6, list, options).Margin(8, 8, 8, 8));
     });
 
     internal static FrameworkElement ApiSpend() => Draw((shell, now) =>
@@ -93,20 +121,32 @@ internal static class GuideSamples
             now.AddDays(-1), null, now, [])));
 
         var panel = new PanelState { OpenSections = [PanelSection.OpenRouter] };
-        return Frame(V(8, OpenRouterViews.Section(store, shell, panel), AnthropicSpendViews.Section(store, shell, panel)));
+        var sections = V(10, OpenRouterViews.Section(store, shell, panel), AnthropicSpendViews.Section(store, shell, panel));
+        sections.Width = 460;
+        return sections;
     });
 
     internal static FrameworkElement Menu() => Draw((shell, now) =>
     {
         // The menu's own entries. WPF shows a real menu only in a window of its own.
-        var menu = Box(V(0, StatusTray.Menu(shell).Select(entry => entry is null
-            ? new Border { Height = 1 }.Color(Border.BackgroundProperty, PDColor.Stroke).Margin(0, 4, 0, 4)
-            : (UIElement)Fill(Said(entry.Title, PDFont.Body).Margin(12, 5, 24, 5), right: Text(entry.Key, PDFont.Body, PDColor.SecondaryInk).Margin(0, 5, 12, 5))).ToArray()),
+        var menu = Box(V(0, StatusTray.Menu(shell).Select(MenuRow).ToArray()),
             PDColor.Window, PDRadius.Group, 0, 4, PDColor.Stroke);
         menu.Width = 290;
         var tray = Tray(shell.Store, now);
         tray.HorizontalAlignment = HorizontalAlignment.Right;
         return V(2, menu, tray);
+
+        static UIElement MenuRow(PDMenuEntry? entry)
+        {
+            if (entry is null)
+                return new Border { Height = 1 }.Color(Border.BackgroundProperty, PDColor.Stroke).Margin(0, 4, 0, 4);
+            var selected = entry.Title == "Agents Monitor Guide";
+            var name = Said(entry.Title, selected ? PDFont.BodyStrong : PDFont.Body,
+                selected ? PDColor.OnAccent : PDColor.Ink).Margin(selected ? 6 : 12, 5, 24, 5);
+            if (selected)
+                return Box(name, PDColor.Accent, PDRadius.Field).Margin(6, 0, 6);
+            return Fill(name, right: Text(entry.Key, PDFont.Body, PDColor.SecondaryInk).Margin(0, 5, 12, 5));
+        }
     });
 
     private static FrameworkElement Draw(Func<Shell, DateTimeOffset, FrameworkElement> draw)
