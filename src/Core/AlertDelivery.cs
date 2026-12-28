@@ -4,7 +4,12 @@ namespace AgentsMonitor;
 public sealed class AlertDelivery(Func<Settings> settings, IAlertChannels channels, NtfySender ntfy, Action<Exception>? onFault = null)
 {
     public int Deliver(Seq<Alert> alerts, Account account)
+        => Deliver(alerts, account, out _, out _);
+
+    /// <summary>Channel counts are attempts, so a failed notification or push still counts once.</summary>
+    public int Deliver(Seq<Alert> alerts, Account account, out int desktop, out int phone)
     {
+        desktop = phone = 0;
         if (alerts.Count == 0) return 0;
 
         var current = settings();
@@ -19,11 +24,13 @@ public sealed class AlertDelivery(Func<Settings> settings, IAlertChannels channe
                 if (topic.Length != 0)
                 {
                     _ = ntfy.Send(alert, current.NtfyServer, topic);
+                    phone++;
                     delivered = true;
                 }
             }
             if (popUp) PopUp(alert, current.SoundEnabled);
             else if (account.DesktopAlerts) Try(() => channels.Notify(alert, banner: true));
+            if (account.DesktopAlerts) desktop++;
             if (delivered) sent++;
         }
         return sent;

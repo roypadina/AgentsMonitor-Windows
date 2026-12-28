@@ -32,10 +32,10 @@ internal sealed class KitParts : IDisposable
             action => window.BeginInvoke(action), Unused));
         updateWindow = new(Updater);
         Usage = new(App, store, Build, () => Updater.ForUsageData, KitApps.UninstallKeys,
-            appSettings: () => UsageFacts.Settings(shell.Store, shell.StartsWithWindows));
+            appSettings: () => AgentsMonitor.UsageFacts.Settings(shell.Store, shell.StartsWithWindows));
         Guide = new(App, store, new(GuidePages.Tour, GuidePages.News, () => WelcomeWindow.IsShowing || shell.ShowsWindow));
         Guide.OpenedByUser += news => Usage.Count(news ? UsageCounter.WhatsNewOpened : UsageCounter.GuideOpened);
-        Cards = new(App, store, Usage, new("https://ko-fi.com/roypadina"), Build, () => UsageFacts.Diagnostics(shell.Store));
+        Cards = new(App, store, Usage, new("https://ko-fi.com/roypadina"), Build, () => AgentsMonitor.UsageFacts.Diagnostics(shell.Store));
         quarter.Tick += (_, _) => SendUsage();
         calm.Tick += (_, _) => TryCard();
     }
@@ -74,12 +74,14 @@ internal sealed class KitParts : IDisposable
     private int Checks => (int)(store.Number(ChecksKey) ?? 0);
 
     /// <param name="sent">How many alerts reached at least one channel.</param>
-    public void Alerted(int sent)
+    public void Alerted(int sent, int desktop = 0, int phone = 0)
     {
         if (sent <= 0) return;
         store.Set(LastAlertKey, shell.Clock.GetUtcNow());
         store.Set(AlertsSentKey, (store.Number(AlertsSentKey) ?? 0) + sent);
         Usage.Count("alerts", sent);
+        Usage.Count("macAlerts", desktop);
+        Usage.Count("phoneAlerts", phone);
         MakeWay();
     }
 

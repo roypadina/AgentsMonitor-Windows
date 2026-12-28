@@ -69,7 +69,7 @@ internal sealed class Shell : IAlertChannels
         Store.OnAlerts = (alerts, account) =>
         {
             var allowed = alerts.Where(Store.Settings.Allows).ToSeq();
-            if (allowed.Count > 0) Kit.Alerted(Alerts.Deliver(allowed, account));
+            if (allowed.Count > 0) Kit.Alerted(Alerts.Deliver(allowed, account, out var desktop, out var phone), desktop, phone);
         };
         Notifications.Clicked += OpenPanel;
         Store.OnChecked = Kit.Checked;
