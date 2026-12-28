@@ -69,7 +69,9 @@ internal static class SignInAgainSheet
             saving = true;
             Update();
             error.Visibility = Visibility.Collapsed;
-            var message = await shell.Backend.Changes.SavePasted(account?.Id, editor!.Text, closed.Token);
+            var saved = shell.Backend.Changes.SavePasted(account?.Id, editor!.Text, closed.Token);
+            shell.WaitFor(saved);
+            var message = await saved;
             if (closed.IsCancellationRequested) return;
             saving = false;
             if (message is null)
