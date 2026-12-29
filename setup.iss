@@ -2,6 +2,7 @@
 #define AppSlug "agentsmonitor-windows"
 #define AppFolder "AgentsMonitor"
 #define AppExe "AgentsMonitor.exe"
+#define AppIcon "src\App\Assets\AppIcon.ico"
 #define AppId "{B6F76C95-BAD0-4B1A-A026-5111E9133CAB}"
 #define Publisher "Roy Padina"
 #define RepoUrl "https://github.com/roypadina/AgentsMonitor-Windows"
