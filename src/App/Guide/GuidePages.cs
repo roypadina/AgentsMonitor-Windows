@@ -3,7 +3,7 @@ using PadinaKit;
 
 namespace AgentsMonitor.App;
 
-/// <summary>The eight tour pages from GuideContent.swift, in the same order.</summary>
+/// <summary>The nine tour pages from GuideContent.swift, in the same order.</summary>
 internal static class GuidePages
 {
     public static readonly IReadOnlyList<GuidePage> Tour =
@@ -24,8 +24,11 @@ internal static class GuidePages
             "A limit alert starts as a Meter: the % used on a bar, the limit and when it resets. Settings › Alert Style picks a style for warnings and one for critical alerts, with Preview and Restore Defaults. Point at a toast to keep it. Click a single toast to close it, or use Dismiss All for a group.",
             "A warning Meter and a critical Meter beside Settings › Alert Style.", GuideSamples.AlertStyles),
         Page("accounts", "Your accounts are found for you",
-            "Claude Code and Codex logins on this PC are added by themselves. In Settings › Accounts, + › Claude Account… lists your other Claude Code profiles. Rename an account, or choose where it shows with Show in. Export… saves the account list for another computer. Import from File… previews the additions and lets you take over settings too. Sign-ins stay where you set them up.",
-            "The accounts list in Settings with the export and import buttons and one account’s Show in setting.", GuideSamples.Accounts),
+            "Claude Code and Codex logins on this PC are added by themselves. In Settings › Accounts, + › Claude Account… lists your other Claude Code profiles. Rename an account, or choose where it shows with Show in.",
+            "The accounts list in Settings with one account selected and its Show in setting.", GuideSamples.Accounts),
+        Page("account-file", "Take your account list with you",
+            "In Settings › Accounts, choose Export… and copy the file to the other computer. There, choose Import from File… and review the changes. Sign in there as needed. Agents Monitor and AgentsSessionHopper use separate files.",
+            "An import preview showing a new Claude account and an account that stays.", GuideSamples.AccountFilePreview),
         Page("api-spend", "Watch API spend too",
             "Settings › OpenRouter tracks your OpenRouter keys and balance, with spend alerts; Settings › Anthropic API tracks your Console keys. Click a section header to expand it and a key for its graph. Settings › API Keys picks which keys show.",
             "OpenRouter balance and key spend, with the Anthropic API section collapsed to its total.", GuideSamples.ApiSpend),

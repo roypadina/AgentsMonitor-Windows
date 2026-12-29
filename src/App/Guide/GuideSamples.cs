@@ -106,6 +106,20 @@ internal static class GuideSamples
         return Frame(V(6, list, options).Margin(8, 8, 8, 8));
     });
 
+    internal static FrameworkElement AccountFilePreview() => Draw((shell, _) =>
+    {
+        var home = shell.Backend.Home.UserHome;
+        var stays = shell.Store.Accounts[0];
+        var added = new Account { Name = "Studio", Kind = new AccountKind.Local(Path.Combine(home, ".claude-studio")) };
+        var facts = new Dictionary<string, AccountFile.FolderFact>
+        {
+            [".claude"] = AccountFile.FolderFact.Folder,
+            [".claude-studio"] = AccountFile.FolderFact.Folder,
+        };
+        var file = AccountFile.Read(AccountFile.Export([stays, added], new Settings(), home, facts).Bytes);
+        return Frame(AccountFileSheets.ImportSheet(new(file, [stays], new(), home, facts), () => { }, _ => { }));
+    });
+
     internal static FrameworkElement ApiSpend() => Draw((shell, now) =>
     {
         const string id = "my-agent";
