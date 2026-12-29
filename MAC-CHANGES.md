@@ -6,5 +6,5 @@ pin `external/AgentsMonitor` has passed one. States: `to do`, `done` and the com
 
 | What | Mac | Date | State |
 |---|---|---|---|
-| Profile folders inside WSL | – | 2026-12-28 | no answer yet |
-| Importing settings from before the Mac app's old name | – | 2026-12-28 | no answer yet |
+| Profile folders inside WSL | – | 2026-12-28 | not for Windows: reading them would start Linux each time |
+| Importing settings from before the Mac app's old name | – | 2026-12-28 | not for Windows: there was no Windows version under the old name |
