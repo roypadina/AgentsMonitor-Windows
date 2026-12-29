@@ -24,6 +24,8 @@ public sealed class ToastStyleTests
     [Fact]
     public void DefaultLadderAndStoredStyles()
     {
+        Assert.Equal(Enum.GetValues<PopupStyle>().Select(Names.Of).Order(StringComparer.Ordinal),
+            AccountFileSetting.PortableStyleNames.Order(StringComparer.Ordinal));
         var defaults = new Settings();
         foreach (var level in Enum.GetValues<AlertCase>()) Assert.Equal(PopupStyle.Meter, AlertStylePage.Style(defaults, level));
         var stored = Settings.Read(Json.Parse("""{"alertStyles":{"warning":"island","critical":"classic"}}"""))!;

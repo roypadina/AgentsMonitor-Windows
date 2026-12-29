@@ -33,6 +33,7 @@ public sealed class CredentialStore(ClaudeProfiles profiles, ISecretStore secret
     private sealed class Own
     {
         public readonly SemaphoreSlim Gate = new(1, 1);
+        public volatile bool UndoReserved, UndoRemoved;
         /// <summary>A renewed login that could not be saved yet: the only copy, the one on the disk is used up.</summary>
         public byte[]? Unsaved;
         /// <summary>The refresh token the server refused, as a hash, and its answer.</summary>
@@ -111,6 +112,7 @@ public sealed class CredentialStore(ClaudeProfiles profiles, ISecretStore secret
         await o.Gate.WaitAsync(stop);
         try
         {
+            if (o.UndoReserved || o.UndoRemoved) throw new CredentialException(CredentialFault.NotFound);
             SaveLate(id, o);
             var data = o.Unsaved ?? secrets.Read(SecretName(id));
             if (Field(data, "accessToken") is not { } token) throw new CredentialException(CredentialFault.BadPayload);
@@ -169,11 +171,45 @@ public sealed class CredentialStore(ClaudeProfiles profiles, ISecretStore secret
         await o.Gate.WaitAsync();
         try
         {
+            if (o.UndoReserved || o.UndoRemoved) throw new CredentialException(CredentialFault.NotFound);
             secrets.Write(SecretName(accountId), data);
             (o.Unsaved, o.Refused, o.Given, o.RenewedEarly) = (null, null, null, null);
         }
         finally { o.Gate.Release(); }
     });
+
+    public Task<IReadOnlySet<Guid>> ReserveUnsignedForAccountUndo(IEnumerable<Guid> ids) => Task.Run<IReadOnlySet<Guid>>(() =>
+    {
+        var reserved = new HashSet<Guid>();
+        foreach (var id in ids)
+        {
+            var login = own.GetOrAdd(id, _ => new());
+            if (!login.Gate.Wait(0)) continue;
+            try
+            {
+                if (login.UndoRemoved || login.UndoReserved || login.Unsaved is not null) continue;
+                bool? exists;
+                try { exists = secrets.Exists(SecretName(id)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CredentialException) { continue; }
+                if (exists != false) continue;
+                login.UndoReserved = true;
+                reserved.Add(id);
+            }
+            finally { login.Gate.Release(); }
+        }
+        return reserved;
+    });
+
+    public void FinishAccountUndo(IReadOnlySet<Guid> reserved, IReadOnlySet<Guid> removed)
+    {
+        foreach (var id in reserved)
+        {
+            var login = own[id];
+            // Publish removal before allowing any late sign-in through the reservation.
+            login.UndoRemoved = removed.Contains(id);
+            login.UndoReserved = false;
+        }
+    }
 
     /// <summary>Which of these accounts already has this login (by the token that renews it, else the access token).</summary>
     internal Task<Guid?> HolderOf(JsonObject login, IEnumerable<Guid> accounts) => Task.Run(() =>

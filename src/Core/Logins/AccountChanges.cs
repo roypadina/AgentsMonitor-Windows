@@ -128,7 +128,7 @@ public sealed class AccountChanges(AppHome home, LoginFiles files, ClaudeProfile
             return "That doesn't look like Claude Code credentials JSON (missing claudeAiOauth.accessToken).";
         // It would work for some hours and could not renew itself, in place of a login that can.
         if (accountId is not null && CredentialStore.LoginOnly(login) is null)
-            return "That login can't renew itself (missing claudeAiOauth.refreshToken), so the saved one was kept.";
+            return NonRenewableLogin;
         if (await FolderOf(Json.Str(Json.Obj(login, "claudeAiOauth"), "accessToken")!) is { } mine)
             return $"That is the login Claude Code uses in {Paths.Short(mine, home)} on this PC. Two programs can't share one login: add that folder instead.";
         // One login renews itself once: a second account with it would sign out the first.
@@ -187,6 +187,8 @@ public sealed class AccountChanges(AppHome home, LoginFiles files, ClaudeProfile
     private Account? Current(Guid id) => list.Accounts.FirstOrDefault(a => a.Id == id);
 
     // Rules
+
+    internal const string NonRenewableLogin = "This login can't renew itself. Nothing was saved.";
 
     public static bool CanRename(string name) => name.Trim() != "";
 

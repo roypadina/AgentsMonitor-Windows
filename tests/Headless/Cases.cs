@@ -26,6 +26,7 @@ internal static partial class Cases
         ("stop in the middle of a poll", StopMidPoll),
         ("stop in the middle of a renewal", StopMidRenewal),
         ("start again with the same files", StartAgain),
+        ("account file import, sign-in and undo after restart", ImportAccountFile),
         ("Gemini's 10 and 2 minutes", GeminiHolds),
         ("Anthropic's 15 minutes", AnthropicHold),
         ("30 days of history shown, 90 kept", HistoryAges),
@@ -88,6 +89,49 @@ internal static partial class Cases
     }
 
     // Cases
+
+    private static async Task<string> ImportAccountFile(Rig rig)
+    {
+        Work(rig);
+        var app = await rig.Started();
+        var store = app.Store;
+        var original = store.Accounts.Single();
+        Account[] accounts =
+        [
+            original with { Name = "Shared Work", Placement = Placement.More },
+            new() { Name = "Own Work", Kind = new AccountKind.Remote() },
+            new() { Name = "Another Account", Kind = new AccountKind.Remote() },
+        ];
+        var exported = AccountFile.Export(accounts, store.Settings with { PollSeconds = 180 }, rig.Home.UserHome);
+        var path = rig.Home.File(AccountFile.Filename);
+        exported.Write(path);
+        var plan = await store.PlanAccountImport(AccountFile.Read(path), takeSettings: true);
+        var importing = store.ApplyAccountImport(plan);
+        await rig.Done(importing);
+        Check((await importing).NeedsSignIn.SequenceEqual(["Own Work", "Another Account"]), "sign-ins still needed");
+        Same(original.Id, store.Accounts[0].Id, "the folder account keeps its identity");
+        Same(180, store.Settings.PollSeconds, "poll setting taken over");
+
+        var own = store.Accounts[1];
+        rig.Server.Token("fixture-own-access", "signed-in");
+        await app.Credentials.Store(new JsonObject
+        {
+            ["claudeAiOauth"] = new JsonObject { ["accessToken"] = "fixture-own-access", ["refreshToken"] = "fixture-own-refresh" },
+        }, own.Id, replacing: false);
+        await rig.Done(app.Quit());
+        app = await rig.Started();
+        store = app.Store;
+        State<AccountState.Ok>(app, own);
+        Check(store.CanUndoAccountImport, "undo available after restart");
+        var undoing = store.UndoAccountImport();
+        await rig.Done(undoing);
+        var undo = await undoing;
+        Check(undo.Removed.SequenceEqual(["Another Account"]) && undo.Kept.SequenceEqual(["Own Work"]), "only the unsigned addition was removed");
+        Same(original, store.Accounts[0], "the matching account's settings were restored");
+        Same(own.Id, store.Accounts[1].Id, "the new sign-in stays");
+        Check(!store.CanUndoAccountImport, "undo consumed");
+        return "portable list, one sign-in kept";
+    }
 
     private static async Task<string> AllProviders(Rig rig)
     {

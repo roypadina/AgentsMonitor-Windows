@@ -1,6 +1,9 @@
 #if DEBUG
 using System.IO;
 using System.Text.Json;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
 using AgentsMonitor.App;
 using PadinaDesign;
 
@@ -66,6 +69,87 @@ public sealed class AccountPictures
                 throw new InvalidDataException($"Unknown account picture: {name}");
         }
     });
+
+    [Theory]
+    [InlineData("sheet-export-accounts")]
+    [InlineData("sheet-import-accounts")]
+    [InlineData("sheet-import-accounts-settings")]
+    [InlineData("sheet-accounts-imported")]
+    [InlineData("sheet-sign-in-again-first-login")]
+    public Task AccountFilePicture(string name) => WpfHost.Run(() =>
+    {
+        using var scene = Scenes.Load("main");
+        var (exported, plan, own) = ImportScene(scene.Shell.Backend.Home.UserHome);
+        WpfHost.Save(name, () => name switch
+        {
+            "sheet-export-accounts" => AccountFileSheets.ExportSheet(exported, Nothing, Nothing),
+            "sheet-import-accounts" => AccountFileSheets.ImportSheet(plan, Nothing, _ => { }),
+            "sheet-import-accounts-settings" => AccountFileSheets.ImportSheet(plan.WithTakeSettings(true), Nothing, _ => { }),
+            "sheet-accounts-imported" => AccountFileSheets.ResultSheet(new(["Studio", "Builds"], ["Studio"],
+                ["“Studio” needs a sign-in. Choose Sign In Again…"], true), Nothing, Nothing),
+            "sheet-sign-in-again-first-login" => SignInAgainSheet.Build(scene.Shell, own, Nothing),
+            _ => throw new ArgumentException(nameof(name)),
+        }, name == "sheet-sign-in-again-first-login" ? SignInAgainSheet.Width : AccountFileSheets.Width);
+    });
+
+    [Fact]
+    public Task LongPreviewScrollsWithReachableButtonsAndNamedSettingsSwitch() => WpfHost.Run(() =>
+    {
+        using var scene = Scenes.Load("main");
+        var home = scene.Shell.Backend.Home.UserHome;
+        var accounts = Enumerable.Range(1, 100).Select(n => new Account { Name = $"Profile {n}", Kind = new AccountKind.Remote() });
+        var file = AccountFile.Read(AccountFile.Export(accounts, new Settings { PollSeconds = 180 }, home).Bytes);
+        var plan = new AccountImportPlan(file, [], new(), home, new Dictionary<string, AccountFile.FolderFact>());
+        AccountImportPlan? accepted = null;
+        const string title = "Import Accounts";
+        var sheet = AccountFileSheets.ImportSheet(plan, Nothing, result => accepted = result);
+        PDScreen.MadeUp = new Rect(0, 0, 960, 492);
+        try
+        {
+            var window = AccountSheet.MakeWindow(title, sheet, AccountFileSheets.Width, null);
+            window.ShowActivated = false;
+            window.Show();
+            try
+            {
+                Assert.Empty(PDScreen.Unreachable(window));
+                var scroll = Assert.IsType<ScrollViewer>(sheet.Children[^1]);
+                Assert.True(scroll.Focusable);
+                Assert.True(scroll.ScrollableHeight > 0);
+                var toggle = LiveFocus.Descendants(scroll).OfType<CheckBox>().Single();
+                Assert.Equal("Take over the settings too", AutomationProperties.GetName(toggle));
+                Assert.Equal(false, toggle.IsChecked);
+                toggle.IsChecked = true;
+                var import = LiveFocus.Descendants(sheet).OfType<PDButton>().Single(b => AutomationProperties.GetName(b) == "Import");
+                Assert.True(import.IsDefault);
+                import.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.True(accepted?.TakeSettings);
+                Assert.Contains("Seconds between checks changes from 300 to 180.", accepted!.Changes);
+            }
+            finally { window.Close(); }
+        }
+        finally { PDScreen.MadeUp = null; }
+    });
+
+    private static (AccountFile.Exported Export, AccountImportPlan Plan, Account Own) ImportScene(string home)
+    {
+        var work = new Account { Name = "Work", Kind = new AccountKind.Local(Path.Combine(home, ".claude")) };
+        var own = new Account { Name = "Studio", Kind = new AccountKind.Remote() };
+        var codex = new Account { Name = "Builds", Provider = Provider.Codex, Kind = new AccountKind.Local(Path.Combine(home, ".codex-builds")) };
+        var other = new Account { Name = "Other Folder", Kind = new AccountKind.Local(Path.Combine(home, ".claude-other")) };
+        var outside = new Account { Name = "Custom Folder", Kind = new AccountKind.Local(Path.Combine(home, "profiles", "work")) };
+        var gemini = new Account { Name = "Gemini", Provider = Provider.Gemini, Kind = new AccountKind.Local(Path.Combine(home, ".gemini", "antigravity-cli")) };
+        var facts = new Dictionary<string, AccountFile.FolderFact>
+        {
+            [".claude"] = AccountFile.FolderFact.Folder,
+            [".codex-builds"] = AccountFile.FolderFact.Missing,
+            [".claude-other"] = AccountFile.FolderFact.Folder,
+        };
+        var exported = AccountFile.Export([work, own, codex, other, gemini, outside], new Settings { PollSeconds = 180 }, home, facts);
+        facts[".claude-other"] = AccountFile.FolderFact.Blocked;
+        var plan = new AccountImportPlan(AccountFile.Read(exported.Bytes),
+            [work with { Name = "Local Work", Placement = Placement.More }, gemini], new(), home, facts);
+        return (exported, plan, own);
+    }
 
     private static void Nothing() { }
 }

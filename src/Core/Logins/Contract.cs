@@ -17,6 +17,12 @@ public interface ICredentials
     /// <paramref name="after401"/>: the server refused the last token: read the file again and wait for one that is being written.
     /// </summary>
     Task<Credential> For(Account account, bool after401, CancellationToken stop);
+
+    /// <summary>Reserves IDs without own logins. An unknown or in-flight sign-in keeps its account.</summary>
+    Task<IReadOnlySet<Guid>> ReserveUnsignedForAccountUndo(IEnumerable<Guid> ids) =>
+        Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>());
+
+    void FinishAccountUndo(IReadOnlySet<Guid> reserved, IReadOnlySet<Guid> removed) { }
 }
 
 public enum LoginStatus

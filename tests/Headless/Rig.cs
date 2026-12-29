@@ -13,6 +13,7 @@ internal sealed class Secrets(ISecretStore inner) : ISecretStore
     public bool FailWrites { get; set; }
     /// <summary>The disk fills up once the server has renewed: a login with this text can't be saved.</summary>
     public string? Refuses { get; set; }
+    public bool? Exists(string name) => inner.Exists(name);
     public byte[] Read(string name) => inner.Read(name);
     public bool Delete(string name) => inner.Delete(name);
     public void Write(string name, ReadOnlySpan<byte> secret)

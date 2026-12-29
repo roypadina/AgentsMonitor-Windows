@@ -67,7 +67,8 @@ internal static class AccountsPage
             }, PDButtonKind.Quiet, 13);
             details = new(store, () => (selection, store.Accounts.Count > 0), selected => Options(selected.Id, selected.HasAccounts));
             var rows = new Live<Rows>(store, Snapshot, FillList);
-            return new PDPane(new PDGroup("", rows, new PDBlock(H(8, add, remove))), details);
+            return new PDPane(new PDGroup("", rows, new PDBlock(H(8, add, remove)),
+                new PDBlock(new AccountFileSheets(store, shell).Actions())), details);
         }
 
         private Rows Snapshot() => new(store.Accounts.Select(a => new Row(a.Id, a.Name, store.AccountEmails.GetValueOrDefault(a.Id),

@@ -55,6 +55,10 @@ public class SheetVectorTests
         WindowsWords.MapSentences(c.Out);
         switch (c.Operation)
         {
+            case "signInSheetIntro": return V(SignInFlow.SignInSheetIntro(c.B("local")));
+            case "signInSheetTitle": return V(SignInFlow.SignInSheetTitle(c.S("name")));
+            case "nonRenewableLogin": return V(AccountChanges.NonRenewableLogin);
+            case "undoAccountImportQuestion": return V(AccountImportPlan.UndoQuestion);
             case "rowActions":
                 LoginStatus? status = Json.Str(c.In, "status") switch { "live" => LoginStatus.Live, "stale" => LoginStatus.Stale, "none" => LoginStatus.None, _ => null };
                 return A(AccountChanges.RowActions(status, c.B("added")), r => r switch { RowAction.SignIn => "signIn", _ => r.ToString().ToLowerInvariant() });

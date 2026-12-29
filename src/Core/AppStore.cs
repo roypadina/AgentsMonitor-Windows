@@ -10,6 +10,7 @@ public sealed partial class AppStore : IAccountList
     private readonly ICredentials credentials;
     private readonly ISecretStore secrets;
     private readonly TimeProvider clock;
+    private readonly AppHome home;
     private readonly Func<Seq<Account>> discover;
     private readonly Func<string, string?> readEmail;
     private readonly Func<string, (UsageSnapshot? Last, bool SomeoneElse)>? lastShared;
@@ -30,6 +31,7 @@ public sealed partial class AppStore : IAccountList
     private Task? startTask;
     private Task? stopTask;
     private Task? refreshTask;
+    private Task? geminiTask;
     private Task secretChanges = Task.CompletedTask;
     private CancellationTokenSource? pollTimer;
     private bool geminiPolling;
@@ -54,6 +56,7 @@ public sealed partial class AppStore : IAccountList
         this.credentials = credentials;
         this.secrets = secrets;
         this.clock = clock;
+        this.home = home;
         this.discover = discover;
         this.readEmail = readEmail;
         this.lastShared = lastShared;
@@ -85,17 +88,19 @@ public sealed partial class AppStore : IAccountList
     public Settings Settings
     {
         get => settings;
-        set
-        {
-            if (settings == value) return;
-            bool intervalChanged = settings.PollSeconds != value.PollSeconds;
-            if (settings.OpenRouter.ManagementKeyConfigured != value.OpenRouter.ManagementKeyConfigured)
-                InvalidateOpenRouter(clearActivity: true);
-            settings = FreezeSettings(value);
-            UpdateAlertSettings();
-            NotifyChanged();
-            if (intervalChanged && pollTimer is not null) StartPolling();
-        }
+        set => SetSettings(value, restartPolling: true);
+    }
+
+    private void SetSettings(Settings value, bool restartPolling)
+    {
+        if (settings == value) return;
+        bool intervalChanged = settings.PollSeconds != value.PollSeconds;
+        if (settings.OpenRouter.ManagementKeyConfigured != value.OpenRouter.ManagementKeyConfigured)
+            InvalidateOpenRouter(clearActivity: true);
+        settings = FreezeSettings(value);
+        UpdateAlertSettings();
+        NotifyChanged();
+        if (restartPolling && intervalChanged && pollTimer is not null) StartPolling();
     }
 
     private JsonElement app = StateFile.EmptyApp;
@@ -161,7 +166,8 @@ public sealed partial class AppStore : IAccountList
                 // Someone else's file: the graph's last point is that person's too.
                 return (a.Id, Snapshot: shared is { SomeoneElse: true } ? null : LastKnownSnapshot(history.GetValueOrDefault(a.Id)?.LastOrDefault(), now, shared?.Last));
             }).ToArray();
-            return (Saved: saved, Accounts: accounts, Scanned: scanned, History: history, OpenRouter: openRouter, Alerts: files.LoadAlerts(), Last: last);
+            return (Saved: saved, Accounts: accounts, Scanned: scanned, History: history, OpenRouter: openRouter,
+                Alerts: files.LoadAlerts(), Last: last, CanUndoImport: files.RecoverAccountImport(saved));
         });
         if (stopping) return;
 
@@ -185,6 +191,7 @@ public sealed partial class AppStore : IAccountList
             if (last is not null) lastSnapshot[id] = last;
 
         Loaded = true;
+        CanUndoAccountImport = loaded.CanUndoImport;
         NotifyChanged();
     }
 
@@ -235,7 +242,12 @@ public sealed partial class AppStore : IAccountList
 
     public Task SetAccounts(IReadOnlyList<Account> list, IReadOnlyCollection<Guid> changed)
     {
-        var next = list.ToSeq();
+        ReplaceAccounts(list.ToSeq(), changed);
+        return TrackAccountSave(Save());
+    }
+
+    private void ReplaceAccounts(Seq<Account> next, IReadOnlyCollection<Guid> changed)
+    {
         var old = Accounts.ToDictionary(a => a.Id);
         var removed = old.Values.Where(a => !next.Any(n => n.Id == a.Id)).ToSeq();
         var replaced = next.Where(a => !old.TryGetValue(a.Id, out var previous) || changed.Contains(a.Id) ||
@@ -260,11 +272,7 @@ public sealed partial class AppStore : IAccountList
         }
         if (replaced.Count > 0) (refreshPending, skipFloor) = (refreshPending || IsRefreshing, true);
 
-        var saving = Save();
-        accountSaves.Add(saving);
-        _ = ForgetAccountSave(saving);
         if (replaced.Count > 0) _ = ReadEmails(replaced);
-        return saving;
     }
 
     private static bool SameSignIn(Account previous, Account next) =>
@@ -274,19 +282,34 @@ public sealed partial class AppStore : IAccountList
 
     private long Version(Guid id) => accountVersions.GetValueOrDefault(id);
 
+    private Task TrackAccountSave(Task saving)
+    {
+        if (accountSaves.Add(saving)) _ = ForgetAccountSave(saving);
+        return saving;
+    }
+
     private async Task ForgetAccountSave(Task saving)
     {
         try { await saving; }
-        catch (Exception) { /* The SetAccounts caller receives the write failure. */ }
+        catch (Exception) { /* The save caller receives the write failure. */ }
         finally { accountSaves.Remove(saving); }
     }
 
     public Task Save()
     {
         if (!Loaded) return Task.CompletedTask;
-        var snapshot = new StateFile.Preferences(Accounts, Settings, OpenRouterKeys, SpendRules, AnthropicKeyPrefs,
-            SpendGroups, AnthropicPeriod, scannedProviders, App);
+        if (accountImportWrite is { } importing) return TrackAccountSave(SaveAfterAccountImport(importing.Task));
+        var snapshot = Preferences(Accounts, Settings);
         return Written(files.Enqueue(() => files.Write(snapshot), state: true));
+    }
+
+    private StateFile.Preferences Preferences(Seq<Account> accounts, Settings settings) =>
+        new(accounts, settings, OpenRouterKeys, SpendRules, AnthropicKeyPrefs, SpendGroups, AnthropicPeriod, scannedProviders, App);
+
+    private async Task SaveAfterAccountImport(Task importing)
+    {
+        await importing;
+        await Save();
     }
 
     private async Task Written(Task write)
@@ -405,7 +428,7 @@ public sealed partial class AppStore : IAccountList
                 }
                 else if (account.Provider == Provider.Gemini)
                 {
-                    if (!geminiPolling) _ = PollGemini(account.Id, version, stop);
+                    if (!geminiPolling) geminiTask = PollGemini(account.Id, version, stop);
                 }
                 else
                 {
@@ -599,24 +622,30 @@ public sealed partial class AppStore : IAccountList
 
     private static string ThrottledText(DateTimeOffset until, TimeZoneInfo zone) => $"Usage API throttled — retrying {TimeZoneInfo.ConvertTime(until, zone):t}";
 
-    public void StartPolling()
+    public void StartPolling() => StartPolling(refreshImmediately: true);
+
+    private void StartPolling(bool refreshImmediately)
     {
         if (stopping) return;
         StopPolling();
         pollTimer = new CancellationTokenSource();
-        _ = RunPolling(pollTimer);
+        _ = RunPolling(pollTimer, refreshImmediately);
     }
 
-    private async Task RunPolling(CancellationTokenSource timer)
+    private async Task RunPolling(CancellationTokenSource timer, bool refreshImmediately)
     {
         var stop = timer.Token;
         try
         {
             while (!stop.IsCancellationRequested)
             {
-                await Refresh();
-                if (refreshTask is { IsCompleted: false } active) await active;
-                if (stop.IsCancellationRequested) break;
+                if (refreshImmediately)
+                {
+                    await Refresh();
+                    if (refreshTask is { IsCompleted: false } active) await active;
+                    if (stop.IsCancellationRequested) break;
+                }
+                refreshImmediately = true;
                 var now = clock.GetUtcNow();
                 var resets = lastSnapshot.Values.SelectMany(s => s.Limits)
                     .Select(l => l.ResetsAt).OfType<DateTimeOffset>();
@@ -669,10 +698,16 @@ public sealed partial class AppStore : IAccountList
         if (unsaved) _ = BestEffort(Save());
         try
         {
-            await Task.WhenAll([files.Drain, secretChanges, .. accountSaves]).WaitAsync(TimeSpan.FromSeconds(3), clock);
+            await DrainWrites().WaitAsync(TimeSpan.FromSeconds(3), clock);
         }
         catch (TimeoutException) { }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private async Task DrainWrites()
+    {
+        if (accountImportWrite is { } importing) await importing.Task;
+        await Task.WhenAll([files.Drain, secretChanges, .. accountSaves]);
     }
 
     public (int Percent, Severity Severity)? Worst

@@ -7,9 +7,17 @@ public sealed class ClaudeProfiles(AppHome home, LoginFiles files, TimeProvider 
 {
     /// <summary>A program that swaps logins may write the email a while after the login.</summary>
     private static readonly TimeSpan StillSwapping = TimeSpan.FromMinutes(5);
+    private const string ProfileFile = ".claude.json";
     private readonly ConcurrentDictionary<string, (LocalLogin? Login, string? Email, DateTimeOffset Since)> emails = new(StringComparer.OrdinalIgnoreCase);
 
     internal static string LoginFile(string configDir) => Path.Combine(configDir, ".credentials.json");
+
+    // Account-file previews look only at the type of the files the app would read.
+    internal static bool SafeAccountFilePaths(string profile, string home, bool claude, bool defaultClaude, bool exists) =>
+        (!defaultClaude || AccountFile.SafeItem(Path.Combine(home, ProfileFile), directory: false, out _)) &&
+        (!exists || (claude ? AccountFile.SafeItem(Path.Combine(profile, ProfileFile), directory: false, out _) &&
+            AccountFile.SafeItem(LoginFile(profile), directory: false, out _) :
+            AccountFile.SafeItem(Path.Combine(profile, CodexAuthFile.FileName), directory: false, out _)));
 
     internal Task<LocalLogin?> Login(string configDir, bool fresh, CancellationToken stop) => files.Read(LoginFile(configDir), LocalLogin.Claude, fresh, stop);
     internal Task<LocalLogin?> CodexLogin(string configDir, bool fresh, CancellationToken stop) =>
@@ -17,7 +25,7 @@ public sealed class ClaudeProfiles(AppHome home, LoginFiles files, TimeProvider 
 
     /// <summary>`~\.claude` plus every `~\.claude-*` folder Claude Code has used (it holds a `.claude.json`).</summary>
     public Task<ClaudeProfile[]> Discover() => Task.Run(() => Task.WhenAll(Folders(".claude")
-        .Where(p => Same(p, ".claude") || Paths.Name(p).StartsWith(".claude-", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(p, ".claude.json")))
+        .Where(p => Same(p, ".claude") || Paths.Name(p).StartsWith(".claude-", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(p, ProfileFile)))
         .Select(Profile)));
 
     /// <summary>The folder the user has told Claude Code to use, wherever it is. With a made-up home only one in it.</summary>
@@ -47,7 +55,7 @@ public sealed class ClaudeProfiles(AppHome home, LoginFiles files, TimeProvider 
         {
             string? email = null;
             foreach (var place in places)
-                email ??= await files.Read(Path.Combine(place, ".claude.json"), root => Json.Str(Json.Obj(root, "oauthAccount"), "emailAddress"), false, stop);
+                email ??= await files.Read(Path.Combine(place, ProfileFile), root => Json.Str(Json.Obj(root, "oauthAccount"), "emailAddress"), false, stop);
             emails[configDir] = (login, email, since);
             return email;
         }
@@ -98,8 +106,10 @@ public sealed class ClaudeProfiles(AppHome home, LoginFiles files, TimeProvider 
     /// <summary>The one Gemini account: Google's tool has one sign-in per Windows user. Only added by hand, because reading it runs that tool.</summary>
     public Account GeminiAccount() => new()
     {
-        Name = "Gemini", Kind = new AccountKind.Local(Path.Combine(home.UserHome, ".gemini", "antigravity-cli")), Provider = Provider.Gemini,
+        Name = "Gemini", Kind = GeminiKind(home.UserHome), Provider = Provider.Gemini,
     };
+
+    internal static AccountKind.Local GeminiKind(string home) => new(Path.Combine(home, ".gemini", "antigravity-cli"));
 
     /// <summary>`~\.claude`, then `~\.claude…` by name. Folders only: files such as `.claude.json` share the beginning.</summary>
     private IEnumerable<string> Folders(string prefix)

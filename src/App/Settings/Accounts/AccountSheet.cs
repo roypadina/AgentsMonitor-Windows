@@ -15,9 +15,14 @@ namespace AgentsMonitor.App;
 internal static class AccountSheet
 {
     public static PDSetupSheet Build(string title, string intro, UIElement? body, UIElement[] buttons,
-        UIElement? leading = null, UIElement? sign = null, bool foldIntro = true, PDFont? titleFont = null)
+        UIElement? leading = null, UIElement? sign = null, bool foldIntro = true, PDFont? titleFont = null, bool scroll = false)
     {
-        var sheet = new PDSetupSheet(title, "", body, buttons, leading, sign: sign);
+        var sheet = new PDSetupSheet(title, "", body, buttons, leading, scrolls: scroll, sign: sign);
+        if (scroll && sheet.Children[^1] is ScrollViewer viewer)
+        {
+            viewer.Focusable = true;
+            viewer.Named(title + " details");
+        }
         var header = (Border)sheet.Children[0];
         var words = (PDStack)(header.Child is DockPanel row ? row.Children[^1] : header.Child);
         words.Children.RemoveAt(0);  // WPF does not replace a child in place
@@ -59,13 +64,30 @@ internal static class AccountSheet
         window.ShowDialog();
     }
 
-    public static PDWindow MakeWindow(string title, UIElement content, double width, Window? owner) =>
-        new(title, content, Math.Min(width, PDScreen.Room(owner).Width - 24))
+    public static PDWindow MakeWindow(string title, UIElement content, double width, Window? owner)
+    {
+        var room = PDScreen.Room(owner);
+        width = Math.Min(width, room.Width - 24);
+        var window = new PDWindow(title, content, width)
         {
             Owner = owner,
             ShowInTaskbar = owner is null,
             WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
         };
+        // A sheet with a scrolling body keeps the title and buttons in view.
+        if (content is PDSetupSheet sheet && sheet.Children[^1] is ScrollViewer &&
+            window.Content is ScrollViewer { Content: Border border } scroll)
+        {
+            scroll.Content = null;
+            window.Content = border;
+            window.MaxHeight = room.Height;
+            void Fit(Rect free) => sheet.MaxHeight = Math.Max(0, free.Height - SystemParameters.CaptionHeight
+                - 2 * SystemParameters.ResizeFrameHorizontalBorderHeight - 8);
+            Fit(room);
+            window.LocationChanged += (_, _) => Fit(PDScreen.Room(window));
+        }
+        return window;
+    }
 
     // not in the library yet
     public static FrameworkElement Problem(string message)

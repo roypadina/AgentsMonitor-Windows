@@ -16,6 +16,24 @@ public sealed class DpapiSecretStore(AppHome home) : ISecretStore
     private readonly Lock gate = new();
     private bool closed;
 
+    public bool? Exists(string name)
+    {
+        lock (gate)
+        {
+            var path = Of(name);
+            var saved = Present(path);
+            var pending = Present(path + ".new");
+            return saved == true || pending == true ? true : saved == false && pending == false ? false : null;
+        }
+
+        static bool? Present(string path)
+        {
+            try { _ = File.GetAttributes(path); return true; }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return false; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        }
+    }
+
     public byte[] Read(string name)
     {
         lock (gate)

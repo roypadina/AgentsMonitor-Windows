@@ -34,6 +34,8 @@ public sealed class MemorySecrets : ISecretStore
     public bool FailWrites { get; set; }
     public IReadOnlyCollection<string> Names { get { lock (items) return [.. items.Keys]; } }
 
+    public bool? Exists(string name) { lock (items) return Broken.Contains(name) ? null : items.ContainsKey(name); }
+
     public byte[] Read(string name)
     {
         lock (items)

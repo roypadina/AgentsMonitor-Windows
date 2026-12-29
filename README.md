@@ -44,6 +44,16 @@ Codex sign-ins on first run. Use **+** to add an account or pick another profile
   `winget install Google.AntigravityCLI`, sign in with `agy login`, then add **Gemini Account…**.
   This shows Antigravity limits. The Gemini app shows its own chat limits.
 
+To move your account list between Windows and Mac, use **Settings → Accounts → Export…**.
+Review the names and folders that will appear as written in the file before you save. The file contains
+portable account names, folders and settings. Sign-ins, email addresses, ntfy, API keys,
+API spend settings and history stay on the computer where you set them up.
+
+On the other computer, choose **Import from File…** to preview the additions. Turn on
+**Take over the settings too** to apply the file's settings to matching accounts and the app.
+The result shows who still needs a sign-in. **Undo Import…** is available after a restart
+and keeps accounts that have gained their own sign-in.
+
 To track spend, add an OpenRouter management key or individual keys in **Settings → OpenRouter**,
 or an Anthropic Admin API key in **Settings → Anthropic API**.
 

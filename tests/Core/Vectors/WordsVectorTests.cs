@@ -9,7 +9,7 @@ public class WordsVectorTests
 {
     internal static readonly string[] SheetOperations =
         ["rowActions", "isAdded", "addPlanAndApply", "convertPlan", "converted", "signInPlanResolveApply", "expectedEmail",
-         "unclaimedOwnLogins", "signInMessage"];
+         "unclaimedOwnLogins", "signInMessage", "signInSheetIntro", "signInSheetTitle", "nonRenewableLogin", "undoAccountImportQuestion"];
 
     private static string Marker(DateTimeOffset date) => $"<clock:{(long)Json.Epoch(date)}>";
 

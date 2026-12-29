@@ -111,6 +111,22 @@ public sealed class DpapiSecretStoreTests : IDisposable
         Assert.Equal("not a protected blob", File.ReadAllText(file));
     }
 
+    [Fact]
+    public void PresenceChecksBothFilesWithoutReadingOrPromotingEither()
+    {
+        var (_, store, file, fresh) = Make();
+        Assert.Equal(false, store.Exists(Name));
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "fixture-invalid");
+        Assert.Equal(true, store.Exists(Name));
+        File.Delete(file);
+        File.WriteAllBytes(fresh, Protected("fixture-valid"));
+        using (new FileStream(fresh, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Equal(true, store.Exists(Name));
+        Assert.True(File.Exists(fresh));
+        Assert.False(File.Exists(file));
+    }
+
     /// <summary>A file that only cannot be opened must not make the older one win: its login may be used up.</summary>
     [Fact]
     public void lockedNewFileIsDeniedNotTheOldLogin()

@@ -200,6 +200,12 @@ public sealed class SignInFlow(ClaudeSignIn signIn, CredentialStore credentials,
     public static IReadOnlyList<Account> UnclaimedOwnLogins(IReadOnlyList<Account> accounts) =>
         [.. accounts.Where(a => a is { Provider: Provider.Claude, Kind: AccountKind.Remote } && ExpectedEmail(a) is null)];
 
+    public static string SignInSheetTitle(string name) => $"Sign in — {name}";
+
+    public static string SignInSheetIntro(bool local) => local
+        ? "Sign in in your browser. Agents Monitor then keeps its own login for this account and stops reading this profile's folder:"
+        : "Use your browser to sign in. Agents Monitor keeps its own login for this account.";
+
     /// <summary>The right-click "Sign In Again…": every Claude account (Codex has no browser sign-in here).</summary>
     public static bool OffersSignInAgainInMenu(Account account) => account.Provider == Provider.Claude;
 

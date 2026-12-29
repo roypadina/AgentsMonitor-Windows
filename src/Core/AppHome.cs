@@ -32,6 +32,8 @@ public sealed class AppHome
     }
 
     public string File(params string[] parts) => Path.Combine([Data, .. parts]);
+
+    internal string AccountImportBackup => File("backups", "account-import.json");
 }
 
 /// <summary>The servers. Others than the real ones only with a made-up home, so that no setting can ever send a real token elsewhere.</summary>
@@ -65,6 +67,8 @@ public sealed record Endpoints
 /// </summary>
 public interface ISecretStore
 {
+    /// <summary>Checks for a saved secret without opening it. Null when its presence cannot be determined.</summary>
+    bool? Exists(string name) => null;
     /// <summary>Throws <see cref="CredentialException"/>: NotFound, or Denied when it is there but cannot be decrypted.</summary>
     byte[] Read(string name);
     /// <summary>Whole or not at all, and on the disk when it returns. Throws BadPayload when it could not be saved.</summary>

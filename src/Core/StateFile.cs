@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -101,6 +103,12 @@ internal sealed class StateFile(AppHome home)
 
     internal void Write(Preferences values)
     {
+        FinishAccountImportBackup();
+        WriteBytes(statePath, Encode(values));
+    }
+
+    internal static byte[] Encode(Preferences values)
+    {
         var prefs = new JsonObject();
         foreach (var (id, value) in values.AnthropicKeyPrefs) prefs.Add(id, value.Write());
         var root = new JsonObject
@@ -115,7 +123,139 @@ internal sealed class StateFile(AppHome home)
             [ScannedProvidersKey] = new JsonArray(values.ScannedProviders.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray()),
             ["app"] = JsonNode.Parse(values.App.GetRawText()),
         };
-        WriteBytes(statePath, Json.Bytes(root));
+        return Json.Bytes(root);
+    }
+
+    // The pending backup is made durable before state is replaced. Promotion may be retried.
+    private string pendingImportBackup => home.AccountImportBackup + ".pending";
+    private bool pendingImportCommitted;
+    private bool removeImportBackup;
+
+    private bool SafeBackup(string path, out bool exists)
+    {
+        exists = false;
+        return AccountFile.SafeItem(Path.GetDirectoryName(path)!, directory: true, out var parent) &&
+            (!parent || AccountFile.SafeItem(path, directory: false, out exists));
+    }
+
+    internal bool RecoverAccountImport(Preferences saved)
+    {
+        try
+        {
+            if (SafeBackup(pendingImportBackup, out var pending) && pending)
+            {
+                try
+                {
+                    var backup = AccountImportBackup.Read(File.ReadAllBytes(pendingImportBackup));
+                    pendingImportCommitted = backup.MatchesSavedImport(saved.Accounts ?? [], saved.Settings);
+                }
+                catch (Exception ex) when (ex is AccountFileException or JsonException) { }
+                if (pendingImportCommitted) FinishAccountImportBackup();
+                else DeleteTemporary(pendingImportBackup);
+            }
+            return HasAccountImport();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return HasAccountImport(); }
+    }
+
+    internal bool HasAccountImport()
+    {
+        try { return !removeImportBackup && SafeBackup(ReadableImportBackup, out var exists) && exists; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    private string ReadableImportBackup => pendingImportCommitted ? pendingImportBackup : home.AccountImportBackup;
+
+    internal AccountImportBackup ReadAccountImport()
+    {
+        try
+        {
+            var path = ReadableImportBackup;
+            if (!SafeBackup(path, out var exists)) throw new AccountFileException(AccountFileError.Backup);
+            if (!exists || removeImportBackup) throw new AccountFileException(AccountFileError.NoUndo);
+            return AccountImportBackup.Read(File.ReadAllBytes(path));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            throw new AccountFileException(AccountFileError.Backup);
+        }
+    }
+
+    internal void WriteAccountImport(byte[] state, byte[]? backup)
+    {
+        var path = home.AccountImportBackup;
+        try
+        {
+            PrivateBackupFolder(Path.GetDirectoryName(path)!);
+            if (!SafeBackup(path, out _) || !SafeBackup(pendingImportBackup, out _))
+                throw new AccountFileException(AccountFileError.Backup);
+            FinishAccountImportBackup();
+            if (pendingImportCommitted || removeImportBackup) throw new AccountFileException(AccountFileError.Backup);
+            if (backup is not null) WriteBytes(pendingImportBackup, backup, privateFile: true);
+            else if (!HasAccountImport()) throw new AccountFileException(AccountFileError.NoUndo);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new AccountFileException(AccountFileError.Backup);
+        }
+
+        try { WriteBytes(statePath, state); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (backup is not null) DeleteTemporary(pendingImportBackup);
+            throw new AccountFileException(AccountFileError.Save);
+        }
+
+        pendingImportCommitted = backup is not null;
+        removeImportBackup = backup is null;
+        FinishAccountImportBackup();
+    }
+
+    private void FinishAccountImportBackup()
+    {
+        try
+        {
+            if (pendingImportCommitted && SafeBackup(pendingImportBackup, out var pending) && pending &&
+                SafeBackup(home.AccountImportBackup, out _))
+            {
+                File.Move(pendingImportBackup, home.AccountImportBackup, overwrite: true);
+                pendingImportCommitted = false;
+            }
+            if (removeImportBackup && SafeBackup(home.AccountImportBackup, out var exists))
+            {
+                if (exists) File.Delete(home.AccountImportBackup);
+                removeImportBackup = false;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // State is already on disk; the pending backup stays usable and is recovered at startup.
+        }
+    }
+
+    private static void PrivateBackupFolder(string path)
+    {
+        if (!AccountFile.SafeItem(path, directory: true, out var exists))
+            throw new AccountFileException(AccountFileError.Backup);
+        if (OperatingSystem.IsWindows())
+        {
+            var rights = new DirectorySecurity();
+            rights.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+            using var user = WindowsIdentity.GetCurrent();
+            foreach (var who in new[] { user.User!, new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null) })
+                rights.AddAccessRule(new(who, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                    PropagationFlags.None, AccessControlType.Allow));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var folder = new DirectoryInfo(path);
+            if (exists) folder.SetAccessControl(rights);
+            else folder.Create(rights);
+        }
+        else
+        {
+            const UnixFileMode owner = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            Directory.CreateDirectory(path, owner);
+            if ((File.GetUnixFileMode(path) & ~owner) != 0) throw new AccountFileException(AccountFileError.Backup);
+        }
     }
 
     /// <summary>Throws while the file is locked: without its memory every alert would come again.</summary>
@@ -142,13 +282,15 @@ internal sealed class StateFile(AppHome home)
         }
     }
 
-    private static void WriteBytes(string path, byte[] bytes)
+    internal static void WriteBytes(string path, byte[] bytes, bool privateFile = false)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+            if (privateFile && !OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using (var stream = new FileStream(temporary, options))
             {
                 stream.Write(bytes);
                 stream.Flush(flushToDisk: true);
@@ -169,10 +311,15 @@ internal sealed class StateFile(AppHome home)
         }
         finally
         {
-            try { File.Delete(temporary); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            DeleteTemporary(temporary);
         }
+    }
+
+    private static void DeleteTemporary(string path)
+    {
+        try { File.Delete(path); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private sealed record WriteJob(Action Write, TaskCompletionSource Done);

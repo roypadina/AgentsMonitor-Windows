@@ -1,6 +1,7 @@
 namespace AgentsMonitor.Tests;
 
-internal sealed class KitStore(IReadOnlyDictionary<Guid, UsageSnapshot?> snapshots) : IUsageServices, ICredentials
+internal sealed class KitStore(IReadOnlyDictionary<Guid, UsageSnapshot?> snapshots,
+    Func<CancellationToken, Task<GeminiResult>>? gemini = null) : IUsageServices, ICredentials
 {
     public static AppStore Create(AppHome home, TestClock clock, IReadOnlyDictionary<Guid, UsageSnapshot?>? snapshots = null)
     {
@@ -19,7 +20,7 @@ internal sealed class KitStore(IReadOnlyDictionary<Guid, UsageSnapshot?> snapsho
     public Task<UsageSnapshot> OpenAI(Credential credential, CancellationToken stop) =>
         Task.FromResult(snapshots[Guid.Parse(credential.AccountId!)]!);
 
-    public Task<GeminiResult> Gemini(bool fresh, CancellationToken stop) => throw new InvalidOperationException();
+    public Task<GeminiResult> Gemini(bool fresh, CancellationToken stop) => gemini?.Invoke(stop) ?? throw new InvalidOperationException();
     public Task<Seq<OpenRouterKeyUsage>> OpenRouterKeys(string managementKey, CancellationToken stop) => throw new InvalidOperationException();
     public Task<OpenRouterBalance> OpenRouterCredits(string managementKey, CancellationToken stop) => throw new InvalidOperationException();
     public Task<OpenRouterKeyUsage> OpenRouterKey(string apiKey, string id, CancellationToken stop) => throw new InvalidOperationException();

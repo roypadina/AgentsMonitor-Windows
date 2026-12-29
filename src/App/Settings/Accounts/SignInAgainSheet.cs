@@ -26,14 +26,12 @@ internal static class SignInAgainSheet
     }
 
     private static string Title(Account? account) => account is null
-        ? "Add Claude Account from Another Computer" : $"Sign in again — {account.Name}";
+        ? "Add Claude Account from Another Computer" : SignInFlow.SignInSheetTitle(account.Name);
 
     public static PDSetupSheet Build(Shell shell, Account? account, Action close, SignInFlow? flow = null)
     {
         var paste = AccountChanges.PasteOffered(account);
-        var intro = account is null ? "" : paste
-            ? "Agents Monitor's own login for this account has run out. Sign in again in your browser:"
-            : "Sign in in your browser. Agents Monitor then keeps its own login for this account and stops reading this profile's folder:";
+        var intro = account is null ? "" : SignInFlow.SignInSheetIntro(account.IsLocal);
         var editor = paste ? new TextBox
         {
             Height = 140, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalContentAlignment = VerticalAlignment.Stretch,

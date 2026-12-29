@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Export and import the account list between Windows and Mac, with a preview, optional settings and undo.
 - First version of Agents Monitor for Windows, a tray app that tracks coding-agent limits and API spend and sends alerts.
 - A per-user Windows installer and in-app updates with automatic update settings.
 - A Welcome Guide for first launch and an Agents Monitor Guide in Settings.
