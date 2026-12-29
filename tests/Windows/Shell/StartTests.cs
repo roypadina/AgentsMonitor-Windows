@@ -125,8 +125,22 @@ public sealed class StartTests : IDisposable
         File.WriteAllText(unfinished, "{}");
 
         Assert.Equal(1, Cleanup.Run(home));
+        Assert.Contains("still open", File.ReadAllText(home.File(Cleanup.Problem)));
         Assert.Equal("{}", File.ReadAllText(unfinished));
         Assert.False(Directory.Exists(home.File("log")));
+    }
+
+    [Fact]
+    public void CleanupTellsTheSetupWhatIsLeft()
+    {
+        var home = dirs.Home();
+        Directory.CreateDirectory(home.File("sign-in"));
+        using (File.Open(home.File("sign-in", "held.json"), FileMode.Create, FileAccess.Write, FileShare.None))
+            Sta.Run(() => Assert.Equal(1, Cleanup.Run(home)));
+        Assert.Contains(home.File("sign-in"), Assert.Single(File.ReadAllLines(home.File(Cleanup.Problem))));
+
+        Sta.Run(() => Assert.Equal(0, Cleanup.Run(home)));
+        Assert.False(Directory.Exists(home.File("sign-in")));
     }
 
     [Fact]

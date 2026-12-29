@@ -67,7 +67,7 @@ The vectors hold the Mac's words; `tests/Core/Vectors/WindowsWords.cs` maps them
 - Removing an account: Enter means Cancel for an own login; on the Mac, Return does nothing there.
 - An ntfy token is not sent over http to a server outside the user's network (macOS blocks such requests by itself).
 - A refresh token the server refused is not sent again; the Mac asks once per check.
-- Software Update has a group in General settings.
+- Updates have a group in General settings.
 - About is one Settings page; the Mac has a page and a window.
 
 ## Not on Windows
