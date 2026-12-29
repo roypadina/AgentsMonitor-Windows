@@ -11,3 +11,4 @@ pin `external/AgentsMonitor` has passed one. States: `to do`, `done` and the com
 | A check of a removed Gemini account is no usage check | `f34028b` | 2026-12-29 | done `e75b0c1` |
 | A refused save of an own login is tried again at the end, an update waits until the login is saved | `a1e5cb8` | 2026-12-29 | done `0125d50` |
 | Quit waits for a slow login renewal, lists the account of a login being saved and cleans up a browser sign-in | `4943c08` | 2026-12-29 | done `0125d50` |
+| Version number, release texts and the test plan of 1.25.2 | `0498fb0`, `24b1c4a` | 2026-12-29 | not for Windows: the Mac app's own |
