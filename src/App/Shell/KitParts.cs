@@ -39,6 +39,7 @@ internal sealed class KitParts : IDisposable
         Guide.OpenedByUser += news => Usage.Count(news ? UsageCounter.WhatsNewOpened : UsageCounter.GuideOpened);
         Cards = new(App, store, Usage, new("https://ko-fi.com/roypadina"), Build, () => AgentsMonitor.UsageFacts.Diagnostics(shell.Store),
             supporterNote: SupporterNote);
+        if (!preview) Cards.Report.KeepDraft();
         quarter.Tick += (_, _) => SendUsage();
         calm.Tick += (_, _) => TryCard();
     }

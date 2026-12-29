@@ -86,7 +86,8 @@ name. See the [porting notes](PORTING.md#other-than-on-the-mac).
   for your Windows account. The encrypted files are in the `secrets` folder under the same
   data directory. Other programs running as your Windows user can decrypt them.
 - **Feedback.** In builds with a feedback endpoint, reports you send from About become public
-  GitHub issues. You can choose whether to attach app and system details.
+  GitHub issues. You can choose whether to attach app and system details. A report you have
+  not sent stays in `report-draft.json` in the data folder until you send or clear it.
 - **Usage data and updates.** Builds with a usage-data endpoint can send a daily report with
   app and Windows versions, feature settings, counts such as launches and which related apps
   are installed. The report uses a random ID.
