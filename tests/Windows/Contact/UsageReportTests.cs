@@ -5,6 +5,7 @@ using PadinaKit;
 
 namespace AgentsMonitor.Tests;
 
+[Collection("Requests")]
 public sealed class UsageReportTests
 {
     [Fact]

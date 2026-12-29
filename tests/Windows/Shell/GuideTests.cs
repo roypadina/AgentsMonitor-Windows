@@ -12,6 +12,8 @@ using PadinaDesign;
 
 namespace AgentsMonitor.Tests;
 
+// Counts the requests of the whole process, so it never runs beside the tests that send one.
+[Collection("Requests")]
 public sealed class GuideTests
 {
     [Fact]
