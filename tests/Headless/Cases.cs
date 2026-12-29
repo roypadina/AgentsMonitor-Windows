@@ -672,7 +672,7 @@ internal static partial class Cases
         foreach (var days in new[] { 100, 91, 89, 31, 29, 1 })
             text.Append(new JsonObject { ["t"] = start.AddDays(-days).ToUnixTimeSeconds(), ["id"] = id.ToString().ToUpperInvariant(), ["p"] = new JsonObject { ["Session"] = days % 100 } }.ToJsonString()).Append('\n');
         File.WriteAllText(file, text.ToString());
-        string Ages(IEnumerable<double> times) => string.Join(',', times.Select(t => Math.Round((start.ToUnixTimeSeconds() - t) / 86400)));
+        string Ages(IEnumerable<double> times) => string.Join(',', times.Select(t => (int)Math.Round((start.ToUnixTimeSeconds() - t) / 86400)));
         IEnumerable<double> Kept() => Lines(file).Select(l => (double)JsonNode.Parse(l)!["t"]!);
 
         var app = await rig.Started();
