@@ -13,3 +13,4 @@ pin `external/AgentsMonitor` has passed one. States: `to do`, `done` and the com
 | Quit waits for a slow login renewal, lists the account of a login being saved and cleans up a browser sign-in | `4943c08` | 2026-12-29 | done `0125d50` |
 | Version number, release texts and the test plan of 1.25.2 | `0498fb0`, `24b1c4a` | 2026-12-29 | not for Windows: the Mac app's own |
 | A typed report (bug or feature request) is back after a quit, an update or a crash | `be81259` | 2026-12-29 | done `6601d20` |
+| Export and import of the account list, with Undo Import; the sign-in sheet's words also fit a first sign-in | `4298c53` | 2026-12-30 | done `dd7db17` |
