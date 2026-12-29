@@ -8,3 +8,6 @@ pin `external/AgentsMonitor` has passed one. States: `to do`, `done` and the com
 |---|---|---|---|
 | Profile folders inside WSL | – | 2026-12-28 | not for Windows: reading them would start Linux each time |
 | Importing settings from before the Mac app's old name | – | 2026-12-28 | not for Windows: there was no Windows version under the old name |
+| A check of a removed Gemini account is no usage check | f34028b | 2026-12-29 | done e75b0c1 |
+| A refused save of an own login is tried again at the end, an update waits until the login is saved | a1e5cb8 | 2026-12-29 | done 0125d50 |
+| Quit waits for a slow login renewal, lists the account of a login being saved and cleans up a browser sign-in | 4943c08 | 2026-12-29 | done 0125d50 |
