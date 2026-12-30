@@ -6,6 +6,16 @@ namespace AgentsMonitor.Tests.Vectors;
 /// <summary>The C# twin of the Swift generators' `vectorSnapshot`, `vectorState`, `vectorAlert` and the like.</summary>
 internal static class Dumps
 {
+    // The already-pinned Mac vectors predate this setting. New vectors compare the field normally.
+    internal static JsonObject SettingsFor(Settings settings, JsonNode? expected)
+    {
+        const string protection = "commandsMayChangeProtected";
+        var fields = settings.Write();
+        if (!settings.CommandsMayChangeProtected && expected is JsonObject obj && !obj.ContainsKey(protection))
+            fields.Remove(protection);
+        return fields;
+    }
+
     /// <summary>An object without its null fields, as the generators build them.</summary>
     public static JsonObject O(params (string Key, object? Value)[] fields)
     {

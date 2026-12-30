@@ -25,13 +25,21 @@ public sealed class AppHome
     /// <summary>A made-up home below `folder`, which must lie in the system's temp folder.</summary>
     public static AppHome Test(string folder)
     {
-        var temp = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())) + Path.DirectorySeparatorChar;
-        var full = Path.GetFullPath(folder);
-        if (!full.StartsWith(temp, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("A made-up home must be in the temp folder.");
-        return new(Path.Combine(full, "home"), Path.Combine(full, "data"), true);
+        var full = CommandPlace.TestFolder(folder);
+        var data = CommandPlace.ChildFolder(full, "data");
+        var home = CommandPlace.ChildFolder(full, "home");
+        if (data.Equals(home, CommandPlace.Comparison) || CommandPlace.Under(data, home) || CommandPlace.Under(home, data))
+            throw new ArgumentException("The made-up data and user folders must be separate.");
+        return new(home, data, true);
     }
 
-    public string File(params string[] parts) => Path.Combine([Data, .. parts]);
+    public string File(params string[] parts)
+    {
+        var path = Path.Combine([Data, .. parts]);
+        if (MadeUp && !CommandPlace.Under(CommandPlace.Resolve(path), Data))
+            throw new IOException("An app file is outside the made-up data folder.");
+        return path;
+    }
 
     internal string AccountImportBackup => File("backups", "account-import.json");
 }

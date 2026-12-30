@@ -30,7 +30,10 @@ public static class MadeUpHome
     /// <summary>Written whole, and dated a minute back: the app waits for a file that was written this very moment.</summary>
     public static void Write(string file, string text)
     {
-        if (!Path.GetFullPath(file).StartsWith(Path.GetFullPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase))
+        // A Mac's temp folder is below /var, a link to /private/var; the app gives the resolved path.
+        var full = Path.GetFullPath(file);
+        if (full.StartsWith("/private/var/", StringComparison.Ordinal)) full = full["/private".Length..];
+        if (!full.StartsWith(Path.GetFullPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("A made-up home must be in the temp folder.");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, text);

@@ -18,4 +18,4 @@ pin `external/AgentsMonitor` has passed one. States: `to do`, `done` and the com
 | Settings, API Keys: how new keys start (show, in Total, collapsed, menu bar), "1 new key, hidden", in the account file too | `35c9770`, `a206eed` | 2026-12-30 | done `eb22ba6` |
 | Undo Import is offered only while something of the import is left to undo | `674b7c0` | 2026-12-30 | done `769538d` |
 | A long account name leaves the reset times whole | `c93d58d` | 2026-12-30 | done `9479af4` |
-| The command `agents-monitor` for the terminal, scripts and coding agents, with the same words, JSON and exit codes | `51f057b` | 2026-12-30 | to do |
+| The command `agents-monitor` for the terminal, scripts and coding agents, with the same words, JSON and exit codes | `51f057b`, `c6d0ded`, `09bdbf2`, `1965aee` | 2026-12-30 | to do |

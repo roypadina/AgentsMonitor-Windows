@@ -12,9 +12,19 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Core/Core.csproj" />
     <ProjectReference Include="../Support/Support.csproj" />
+    <ProjectReference Include="../../src/Cli/Cli.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandCli" />
     <!-- The tests start this stand-in as claude.exe: build it with them, do not link it. -->
     <ProjectReference Include="../FakeClaude/FakeClaude.csproj" ReferenceOutputAssembly="false" />
     <Content Include="../../external/AgentsMonitor/vectors/**/*.json" LinkBase="vectors" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../external/AgentsMonitor/AgentsMonitorKit/Tests/AgentsMonitorKitTests/Fixtures/*.json" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="CopyCommandCli" AfterTargets="Build">
+    <ItemGroup>
+      <CommandCliFiles Include="@(CommandCli)" />
+      <CommandCliFiles Include="@(CommandCli->'%(RootDir)%(Directory)%(Filename).runtimeconfig.json')" />
+      <CommandCliFiles Include="@(CommandCli->'%(RootDir)%(Directory)%(Filename).deps.json')" />
+      <CommandCliFiles Include="@(CommandCli->'%(RootDir)%(Directory)AgentsMonitor.Core.dll')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(CommandCliFiles)" DestinationFolder="$(TargetDir)command-cli" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

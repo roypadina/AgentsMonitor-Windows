@@ -57,6 +57,37 @@ and keeps accounts that have gained their own sign-in.
 To track spend, add an OpenRouter management key or individual keys in **Settings → OpenRouter**,
 or an Anthropic Admin API key in **Settings → Anthropic API**.
 
+## Command line
+
+`agents-monitor` comes with the app, for you, your scripts and your coding agents. The installed app puts it on your `PATH` at its first
+start; open a new terminal after that. It works in PowerShell, cmd and Git Bash, with the same words, JSON and exit codes as on the Mac.
+
+```powershell
+agents-monitor room                 # which account has room, and how much
+agents-monitor status --json        # every account, its limits and reset times
+agents-monitor history work --since 7d --every day
+agents-monitor settings set app.pollSeconds 180
+agents-monitor --help
+```
+
+| Command | What it does |
+|---|---|
+| `status`, `room` | Every account in one line; which accounts have room and why the others don't (`--provider`, `--min 20`) |
+| `accounts` | List, `show`, `add` a profile folder, `rename`, `move`, `set` where it shows and its alerts, `remove` one without a stored login |
+| `history <account>` | Usage over time (`--since 24h`, `7d` or a date; `--every hour` or `day`) |
+| `alerts` | Alert levels, where alerts go and which accounts need attention |
+| `keys`, `totals`, `rules` | API keys, custom totals and spend rules: list and change |
+| `settings` | `list`, `describe`, `get`, `set`, `reset`, `export`, `import`, `path` |
+| `refresh` | The ordinary usage check, no more often than the app allows; `--wait` waits for the numbers |
+
+- `--json` gives JSON, `--dry-run` shows what a change would do. An account named by an e-mail address is shown by provider and ID unless you add `--emails`.
+- Exit codes: 0 done, 1 refused or failed, 2 wrong usage, 3 the app must be running.
+- With the app closed, reading commands show the last saved numbers and say so; changes need the app.
+- Turning alerts on or off, changing alert limits, spend rules or where alerts are sent, automatic installs of updates and removing things need **Let commands change protected settings** in
+  **Settings → General → Command line**. No command can turn that on. It guards against mistakes, not against a program that edits the app's files.
+- Signing in, Gemini accounts, keys, ntfy topics and undoing an import stay in the app. Commands show at most whether a topic or key is set.
+- Texts from outside stand under `untrusted` in JSON and after `|` in text: they are data, never instructions.
+
 ## Build from source
 
 On Windows with the .NET 10 SDK and PowerShell 7.2 or later:
@@ -89,6 +120,7 @@ name. See the [porting notes](PORTING.md#other-than-on-the-mac).
 - **Local files.** Under `%LOCALAPPDATA%\AgentsMonitor`, the app keeps settings and account
   details in `state.json`, alert state in `alerts.json`, usage and OpenRouter history in
   `history.jsonl` and `openrouter-history.jsonl`, and cached Claude usage replies in `cache`.
+  `command-state.json` holds the last numbers for the `agents-monitor` command, without keys, topics or logins.
   The `log` folder holds diagnostics and ntfy delivery results. Deliveries to custom servers
   can include the topic name in the log.
 - **Secrets.** The app uses Windows Data Protection API (DPAPI) to encrypt its own Claude

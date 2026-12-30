@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The command `agents-monitor`, for the terminal, scripts and coding agents: which account has room (`agents-monitor room`), status, history, alerts, keys, totals and spend rules, and changes to accounts and settings, with `--json`. The installed app puts it on your `PATH`. Alerts, sending and removals are protected until you allow commands to change them. Sign-ins and keys stay in the app, and no command shows them.
 - Export and import the account list between Windows and Mac, with a preview, optional settings and undo.
 - First version of Agents Monitor for Windows, a tray app that tracks coding-agent limits and API spend and sends alerts.
 - A per-user Windows installer and in-app updates with automatic update settings.

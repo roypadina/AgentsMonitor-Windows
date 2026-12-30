@@ -20,7 +20,8 @@ public sealed class AccountImportTests
         await store.SetAccounts([local, spare], []);
         store.Settings = store.Settings with
         {
-            NtfyDefaultTopic = "fixture-default", Look = store.Settings.Look with { NumberFollows = Json.Id(local.Id) },
+            NtfyDefaultTopic = "fixture-default", CommandsMayChangeProtected = true,
+            Look = store.Settings.Look with { NumberFollows = Json.Id(local.Id) },
             AlertStyles = new Dictionary<string, string> { ["warning"] = "meter", ["critical"] = "classic" },
         };
         var settings = new Settings
@@ -41,6 +42,7 @@ public sealed class AccountImportTests
         Assert.Equal("fixture-default", store.Settings.NtfyDefaultTopic);
         Assert.Equal("classic", store.Settings.AlertStyles["critical"]);
         Assert.Equal(180, store.Settings.PollSeconds);
+        Assert.True(store.Settings.CommandsMayChangeProtected);
         foreach (var account in store.Accounts.Skip(2))
         {
             Assert.DoesNotContain(incoming, a => a.Id == account.Id);
@@ -59,6 +61,7 @@ public sealed class AccountImportTests
             await restarted.Start();
             restarted.StopPolling();
             Assert.True(restarted.CanUndoAccountImport);
+            Assert.True(restarted.Settings.CommandsMayChangeProtected);
             var accounts = restarted.Accounts.ToArray();
             var signedIn = accounts[2];
             await rig.Logins.Store(Login(), signedIn.Id, replacing: false);
@@ -74,6 +77,7 @@ public sealed class AccountImportTests
             };
 
             var undo = await restarted.UndoAccountImport();
+            Assert.True(restarted.Settings.CommandsMayChangeProtected);
             Assert.Equal(["No sign-in"], undo.Removed);
             Assert.Equal(["Signed in later", "Changed kind", "Unknown login"], undo.Kept);
             Assert.Equal(local with { Placement = Placement.More }, restarted.Accounts[0]);

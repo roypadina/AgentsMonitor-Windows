@@ -58,12 +58,12 @@ public sealed partial class AppStore
         }
     }
 
-    public Task RefreshAnthropicSpendNow()
+    public async Task RefreshAnthropicSpendNow()
     {
         var now = clock.GetUtcNow();
-        return anthropicSpendFetchedAt is { } last && Within(TimeSpan.FromMinutes(1), last, now)
-            ? Task.CompletedTask
-            : RefreshAnthropicSpend(now, lifetime.Token, force: true);
+        if (anthropicSpendFetchedAt is { } last && Within(TimeSpan.FromMinutes(1), last, now)) return;
+        await RefreshAnthropicSpend(now, lifetime.Token, force: true);
+        await BestEffort(SaveCommandState());
     }
 
     internal AnthropicSpendSnapshot? LastAnthropicSnapshot => AnthropicSpend switch

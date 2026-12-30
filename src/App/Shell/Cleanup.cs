@@ -39,6 +39,8 @@ internal static class Cleanup
             using var centre = new NotificationCentre(names);
             centre.Unregister();
         });
+        if (!home.MadeUp)
+            Attempt("command PATH", "The command could not be removed from PATH.", () => UserPath.Unregister(home));
         // A sign-in that was cut off leaves its login there in plain text.
         Attempt("leftovers", $"A sign-in that was cut off could not be deleted: {home.File("sign-in")}", () =>
         {

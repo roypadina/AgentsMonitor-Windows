@@ -1,6 +1,12 @@
 using AgentsMonitor.Headless;
 using AgentsMonitor.Tests;
 
+if (args is ["--command-host"])
+{
+    await CommandHostFixture.Run();
+    return 0;
+}
+
 var failed = 0;
 foreach (var (name, run) in Cases.All)
 {

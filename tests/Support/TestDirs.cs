@@ -7,7 +7,7 @@ public sealed class TestDirs : IDisposable
 
     public string New(string prefix = "amon")
     {
-        var d = Path.Combine(Path.GetTempPath(), $"{prefix}-{Guid.NewGuid().ToString("N")[..10]}");
+        var d = Path.GetFullPath(Path.Combine(Path.GetTempPath(), $"{prefix}-{Guid.NewGuid().ToString("N")[..10]}"));
         Directory.CreateDirectory(d);
         dirs.Add(d);
         return d;

@@ -126,8 +126,15 @@ public sealed partial class AppStore
         ? UpdateSpendGroup(id, group => group with { Name = trimmed })
         : Task.CompletedTask;
 
-    public Task SetSpendGroupMembers(Guid id, IReadOnlyList<KeyRef> members) =>
-        UpdateSpendGroup(id, group => group with { Members = members.Distinct().ToSeq() });
+    /// <summary>When saving an open editor, keep membership changes made since it opened.</summary>
+    public Task SetSpendGroupMembers(Guid id, IReadOnlyList<KeyRef> members, IReadOnlyList<KeyRef>? editedFrom = null) =>
+        UpdateSpendGroup(id, group =>
+        {
+            var merged = editedFrom is null ? members :
+                members.Where(key => group.Members.Contains(key) || !editedFrom.Contains(key))
+                    .Concat(group.Members.Where(key => !editedFrom.Contains(key)));
+            return group with { Members = merged.Distinct().ToSeq() };
+        });
 
     public Task SetShowsWhenCollapsed(bool on, Guid groupId) =>
         UpdateSpendGroup(groupId, group => group with { ShowsWhenCollapsed = on });

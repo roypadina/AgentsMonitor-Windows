@@ -178,6 +178,7 @@ public sealed partial class StoreSmokeTests
             await Until(() => !store.IsRefreshing);
             Assert.IsType<AccountState.Ok>(store.States[account.Id]);
 
+            clock.Advance(AppStore.MinRefreshInterval);
             _ = store.Refresh(force: true);
             var throttled = await request.NextClaude();
             throttled.Reply.SetException(new UsageException(UsageFault.RateLimited));

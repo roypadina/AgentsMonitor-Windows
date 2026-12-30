@@ -61,7 +61,7 @@ public sealed class AccountImportPathsTests
         finally { Directory.Delete(backupDirectory); }
     }
 
-    private static async Task CreateJunction(string folder, string target)
+    internal static async Task CreateJunction(string folder, string target)
     {
         var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"),
             $"/d /c mklink /J \"{folder}\" \"{target}\"")

@@ -48,6 +48,15 @@ internal static class GeneralPage
                     new PDToggle("Toast notifications", on, value => Save(store, store.Settings with { ToastEnabled = value }))),
                 new Live<bool>(store, () => store.Settings.SoundEnabled, on =>
                     new PDToggle("Sound", on, value => Save(store, store.Settings with { SoundEnabled = value })))),
+            new PDGroup("Command line",
+                new Live<bool>(store, () => store.Settings.CommandsMayChangeProtected, on =>
+                    new PDToggle("Let commands change protected settings", on,
+                        value => Save(store, store.Settings with { CommandsMayChangeProtected = value }))),
+                new PDBlock(V(4,
+                    Caption("Allows commands to turn alerts on or off, change alert limits, spend rules and ntfy delivery, turn on usage data or automatic installs of updates, and remove accounts, rules and totals."),
+                    Caption(!shell.Backend.Home.MadeUp && UserPath.Found()
+                        ? "agents-monitor is available on your PATH."
+                        : "agents-monitor was not found on your PATH.")))),
             PadinaKit.UpdateSettings.Group(shell.Kit.Updater),
             PadinaKit.UsageSettings.Group(shell.Kit.Usage, Never));
     }

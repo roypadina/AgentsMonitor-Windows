@@ -26,7 +26,7 @@ internal static class Program
             return 0;
         }
         StartOptions options;
-        try { options = StartOptions.Read(args, DebugBuild); }
+        try { options = StartOptions.Read(args, DebugBuild, Environment.GetEnvironmentVariable(CommandPlace.HomeVariable)); }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return Refuse(e.Message, 2); }
 
         var names = StartOptions.Names(options.Home);
@@ -52,9 +52,7 @@ internal static class Program
         var patience = Stopwatch.StartNew();
         do
         {
-            if (!File.Exists(home.File("running.lock"))) return 0;
-            using var only = InstanceLock.TryTake(home);
-            if (only is not null || SecondStart.Tell(TimeSpan.Zero, names)) return 0;
+            if (InstanceLock.IsFree(home) || SecondStart.Tell(TimeSpan.Zero, names)) return 0;
             Thread.Sleep(100);
         } while (patience.Elapsed < TimeSpan.FromSeconds(10));
         return 1;

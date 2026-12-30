@@ -275,6 +275,13 @@ internal sealed class StateFile(AppHome home)
 
     internal void WriteAlerts(JsonObject memory) => WriteBytes(alertsPath, Json.Bytes(memory));
 
+    internal void WriteCommandState(byte[] snapshot)
+    {
+        var path = home.File(CommandPlace.StateFileName);
+        if (!AccountFile.SafeItem(path, directory: false, out _)) throw new IOException("Unsafe command state path.");
+        WriteBytes(path, snapshot, privateFile: true);
+    }
+
     private const int Tries = 10;
 
     internal static byte[]? ReadBytes(string path)
@@ -302,7 +309,9 @@ internal sealed class StateFile(AppHome home)
         {
             var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
             if (privateFile && !OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-            using (var stream = new FileStream(temporary, options))
+            using (var stream = privateFile && OperatingSystem.IsWindows()
+                ? CreatePrivateFile(temporary)
+                : new FileStream(temporary, options))
             {
                 stream.Write(bytes);
                 stream.Flush(flushToDisk: true);
@@ -325,6 +334,17 @@ internal sealed class StateFile(AppHome home)
         {
             DeleteTemporary(temporary);
         }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static FileStream CreatePrivateFile(string path)
+    {
+        var rights = new FileSecurity();
+        rights.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        using var user = WindowsIdentity.GetCurrent();
+        foreach (var who in new[] { user.User!, new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null) })
+            rights.AddAccessRule(new(who, FileSystemRights.FullControl, AccessControlType.Allow));
+        return new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.Write, FileShare.None, 4096, FileOptions.None, rights);
     }
 
     private static void DeleteTemporary(string path)

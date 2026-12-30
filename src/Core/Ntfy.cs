@@ -14,7 +14,7 @@ public static class Ntfy
 
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
-    private static string SecretName(Secret secret) => secret == Secret.Token
+    internal static string SecretName(Secret secret) => secret == Secret.Token
         ? BundleId + ".ntfy-token"
         : BundleId + ".ntfy-fallback-url";
 

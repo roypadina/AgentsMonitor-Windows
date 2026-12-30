@@ -343,6 +343,7 @@ public sealed record UsageSnapshot
     public Seq<LimitReset> Resets { get; init; } = [];
     public string? Plan { get; init; }
     public string? CreditsLeft { get; init; }
+    internal bool WorkspaceBlocked { get; init; }
     public bool? RoomOutsideLimits { get; init; }
     public Seq<string> Notes { get; init; } = [];
 

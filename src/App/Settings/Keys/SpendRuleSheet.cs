@@ -107,9 +107,14 @@ internal static class SpendRuleSheet
             save.IsEnabled = false;
             rule = rule with { Threshold = value };
             var all = store.SpendRules;
-            store.SpendRules = all.Any(r => r.Id == rule.Id)
-                ? all.Select(r => r.Id == rule.Id ? rule : r).ToSeq()
-                : all.Append(rule).ToSeq();
+            var existing = all.FirstOrDefault(r => r.Id == rule.Id);
+            if (!isNew && existing is null)
+            {
+                close();
+                return;
+            }
+            store.SpendRules = existing is null ? all.Append(rule).ToSeq() :
+                all.Select(r => r.Id == rule.Id ? rule with { Enabled = r.Enabled } : r).ToSeq();
             close();  // before the save: one that fails must not leave a dead sheet
             await store.Save();
         }

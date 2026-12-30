@@ -26,6 +26,10 @@ public sealed class AccountImportPlan
     private readonly List<AccountImportBackup.Edit> edits = [];
     private readonly List<AccountImportBackup.SettingEdit> settingEdits = [];
 
+    internal IReadOnlyList<(AccountFile.Entry Entry, string Name)> Additions => additions;
+    internal IReadOnlyList<AccountImportBackup.Edit> AccountChanges => edits;
+    internal IReadOnlyList<AccountImportBackup.SettingEdit> SettingChanges => settingEdits;
+
     public AccountImportPlan(AccountFile file, Seq<Account> accounts, Settings settings, string home,
         IReadOnlyDictionary<string, AccountFile.FolderFact> folderFacts, bool takeSettings = false,
         IReadOnlyDictionary<string, string>? folderSpellings = null)
@@ -327,7 +331,9 @@ public sealed partial class AppStore
         return new(file, Accounts, Settings, home.UserHome, folders.Facts, takeSettings, folders.Spellings);
     }
 
-    public async Task<AccountImportResult> ApplyAccountImport(AccountImportPlan plan)
+    public Task<AccountImportResult> ApplyAccountImport(AccountImportPlan plan) => ApplyAccountImport(plan, null, checkUsage: true);
+
+    internal async Task<AccountImportResult> ApplyAccountImport(AccountImportPlan plan, Func<Guid>? makeId, bool checkUsage)
     {
         CheckAccountImport();
         if (!Accounts.Equals(plan.OriginalAccounts) || !SameSettings(Settings, plan.OriginalSettings) ||
@@ -344,7 +350,7 @@ public sealed partial class AppStore
                 return new([], [], [], CanUndoAccountImport);
             }
 
-            var (list, next, added) = plan.Materialize();
+            var (list, next, added) = plan.Materialize(makeId);
             byte[] backup;
             try { backup = plan.Backup(added).Encode(); }
             catch (Exception ex) when (ex is JsonException or ArgumentException or InvalidOperationException)
@@ -353,6 +359,11 @@ public sealed partial class AppStore
             }
             var commit = await CommitAccountImport(list, next, backup, () => CheckFolders(plan));
             added = added.Where(a => commit.Accounts.Any(saved => saved.Id == a.Id)).ToSeq();
+            if (!checkUsage)
+            {
+                if (commit.RestartPolling) StartPolling(refreshImmediately: false);
+                return new(added.Select(a => a.Name).ToSeq(), [], [], CanUndoAccountImport);
+            }
             var geminiStarted = clock.GetTimestamp();
             await RefreshAfterAccountImport(commit.RestartPolling);
             var gemini = added.FirstOrDefault(a => a.Provider == Provider.Gemini);
@@ -524,6 +535,7 @@ public sealed partial class AppStore
             (hasImportBackup, importBackup) = (backup is not null, backup is null ? null : AccountImportBackup.Read(backup));
             NotifyChanged();
             saveMerged = !merged.Equals(list) || !SameSettings(next, mergedSettings);
+            await BestEffort(SaveCommandState());
             return (merged, restartPolling);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

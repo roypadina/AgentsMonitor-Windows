@@ -14,7 +14,7 @@ internal sealed record StartOptions(AppHome Home, Endpoints Endpoints, bool AtSi
     public UpdateOutcome? Outcome { get; init; }
 
     /// <param name="debugBuild">Such a build works on the user's real sign-ins only when told so.</param>
-    public static StartOptions Read(IReadOnlyList<string> args, bool debugBuild)
+    public static StartOptions Read(IReadOnlyList<string> args, bool debugBuild, string? commandHome = null)
     {
         string? home = null, server = null, order = null;
         bool atSignIn = false, realHome = false;
@@ -32,6 +32,9 @@ internal sealed record StartOptions(AppHome Home, Endpoints Endpoints, bool AtSi
                 default: throw new ArgumentException($"Unknown argument: {args[i]}");
             }
         }
+        if (commandHome is not null && home is not null)
+            throw new ArgumentException($"Use either --home or {CommandPlace.HomeVariable}.");
+        home ??= commandHome;
         if (home is null)
         {
             if (server is not null) throw new ArgumentException("--server works only together with --home.");

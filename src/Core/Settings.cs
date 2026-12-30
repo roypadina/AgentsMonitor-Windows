@@ -27,6 +27,7 @@ public sealed record Settings
     /// <summary>"warning" / "critical" to a pop-up style's stored name; only the user's choices.</summary>
     public IReadOnlyDictionary<string, string> AlertStyles { get; init; } = new Dictionary<string, string>();
     public bool GroupAlwaysExpanded { get; init; }
+    public bool CommandsMayChangeProtected { get; init; }
 
     /// <summary>Whether a fired alert may go out (`Settings.allows`).</summary>
     public bool Allows(Alert alert) => AlertsEnabled && (alert.Key == "spendBurst" || alert.Level switch
@@ -56,6 +57,7 @@ public sealed record Settings
         ["alertStyles"] = new JsonObject(AlertStyles.Select(pair =>
             new KeyValuePair<string, JsonNode?>(pair.Key, JsonValue.Create(pair.Value)))),
         ["groupAlwaysExpanded"] = GroupAlwaysExpanded,
+        ["commandsMayChangeProtected"] = CommandsMayChangeProtected,
     };
     /// <summary>null when Swift's decoder would throw (a known field of a wrong type): the caller keeps a copy and starts from the defaults.</summary>
     public static Settings? Read(JsonNode? n)
@@ -86,6 +88,7 @@ public sealed record Settings
                 OpenRouter = StoredJson.Optional(obj, "openRouter", OpenRouterSettings.Read) ?? d.OpenRouter,
                 NewKeys = NewKeyDefaults.Read(Json.At(obj, "newKeys")),
                 GroupAlwaysExpanded = StoredJson.Bool(obj, "groupAlwaysExpanded") ?? d.GroupAlwaysExpanded,
+                CommandsMayChangeProtected = StoredJson.Bool(obj, "commandsMayChangeProtected") ?? d.CommandsMayChangeProtected,
                 Look = Look.Read(Json.At(obj, "look")) ?? LegacyLook(obj),
                 AlertStyles = ReadAlertStyles(Json.Obj(obj, "alertStyles")),
             };

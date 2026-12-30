@@ -23,7 +23,7 @@ public class StoredVectorTests
         var n = Json.Parse(c.S("json"));
         JsonNode? one = n is null ? null : type switch
         {
-            "Settings" => Settings.Read(n)?.Write(),
+            "Settings" => Settings.Read(n) is { } settings ? SettingsFor(settings, c.Out) : null,
             "Look" => Look.Read(n)?.Write(),
             "Array<Account>" => All(n, x => Account.Read(x)?.Write()),
             "Array<OpenRouterKeyConfig>" => All(n, x => OpenRouterKeyConfig.Read(x)?.Write()),

@@ -26,6 +26,7 @@ internal sealed class Shell : IAlertChannels
     private SettingsWindow? settings;
     private NotificationCentre? notifications;
     private Quiet? quiet;
+    private CommandServer? commands;
     private Action? whenReady;
     private bool ready;
     private Task? ending;
@@ -82,8 +83,17 @@ internal sealed class Shell : IAlertChannels
         Attempt("start with Windows", StartWithWindows.FollowMove);
         _ = Watch("leftovers", Backend.SweepLeftovers());
 
+        var commandHost = Backend.Home.MadeUp
+            ? Store.Commands(Kit.App.Version, Backend.Profiles)
+            : Store.Commands(Kit.App.Version, Backend.Profiles, ReadCommandSwitch, WriteCommandSwitch);
+        Store.CommandState = commandHost.Snapshot;
         await Store.Start();
         if (IsEnding) return;
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        Attempt("command channel", () => commands = new(Backend.Home, call => dispatcher.InvokeAsync(() => RunCommand(commandHost, call)).Task.Unwrap()));
+#if !DEBUG
+        if (!Backend.Home.MadeUp) Attempt("command PATH", () => UserPath.Register(Backend.Home));
+#endif
         // A start at sign-in must not use up the Welcome window.
         var ranBefore = Json.Bool(Kept(WelcomeKey)) == true || Json.Bool(Kept(OldShownKey)) == true;
         await Kit.Begin(outcome, ranBefore, silent);
@@ -93,6 +103,36 @@ internal sealed class Shell : IAlertChannels
         if (!silent) _ = Dispatcher.CurrentDispatcher.BeginInvoke(() => ShowWelcome());
         if (whenReady is { } wanted) _ = Dispatcher.CurrentDispatcher.BeginInvoke(() => WhenReady(wanted));
         whenReady = null;
+    }
+
+    private async Task<CommandAnswer> RunCommand(AppStore.StoreCommandHost host, CommandCall call)
+    {
+        var answer = await host.Run(call);
+        log.Say(FormattableString.Invariant($"command {CommandEngine.LogVerb(call)} {answer.Exit}"));
+        return answer;
+    }
+
+    private bool? ReadCommandSwitch(string key) => key switch
+    {
+        "app.openAtLogin" => StartsWithWindows,
+        "app.usageData" when Kit.Usage.HasEndpoint => Kit.Usage.Enabled,
+        "app.updateChecks" when Kit.App.CanUpdate => Kit.Updater.CheckAutomatically,
+        "app.updateInstall" when Kit.App.CanUpdate => Kit.Updater.InstallAutomatically,
+        _ => null
+    };
+
+    private void WriteCommandSwitch(string key, bool on)
+    {
+        switch (key)
+        {
+            case "app.openAtLogin":
+                if (on) StartWithWindows.TurnOn(); else StartWithWindows.TurnOff();
+                if (StartsWithWindows != on) throw new InvalidOperationException("Windows refused the startup change.");
+                break;
+            case "app.usageData": Kit.Usage.Enabled = on; break;
+            case "app.updateChecks": Kit.Updater.CheckAutomatically = on; break;
+            case "app.updateInstall": Kit.Updater.InstallAutomatically = on; break;
+        }
     }
 
     public void UserOpenedApp() => WhenReady(() =>
@@ -148,14 +188,16 @@ internal sealed class Shell : IAlertChannels
     private Task End()
     {
         if (ending is not null) return ending;
-        ending = Dispatcher.CurrentDispatcher.InvokeAsync(Finish, DispatcherPriority.Send).Task.Unwrap();
+        var joined = commands?.DisposeAsync().AsTask() ?? Task.CompletedTask;
+        ending = Dispatcher.CurrentDispatcher.InvokeAsync(() => Finish(joined), DispatcherPriority.Send).Task.Unwrap();
         Ending?.Invoke();
-        Backend.EndSignIns();
         return ending;
     }
 
-    private async Task Finish()
+    private async Task Finish(Task joined)
     {
+        await Watch("command channel", joined);
+        Backend.EndSignIns();
         ClosePanel();
         Popups.CloseAll();
         Kit.Dispose();

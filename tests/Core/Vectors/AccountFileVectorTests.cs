@@ -46,7 +46,7 @@ public sealed class AccountFileVectorTests
         foreach (var key in new[] { "adds", "changes", "leftOut", "stays" }) WindowsWords.MapSentences(c.Out[key]);
         foreach (var account in Json.Arr(c.Out, "accounts")!) AccountPaths(account!);
         return O(("adds", plan.Adds), ("changes", plan.Changes), ("leftOut", plan.LeftOut), ("stays", plan.Stays),
-            ("accounts", A(list, a => a.Write())), ("settings", next.Write()));
+            ("accounts", A(list, a => a.Write())), ("settings", SettingsFor(next, Json.At(c.Out, "settings"))));
     });
 
     private static string Native(string path) => path.Replace('/', Path.DirectorySeparatorChar);

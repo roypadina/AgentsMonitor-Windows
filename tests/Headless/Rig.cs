@@ -96,9 +96,9 @@ internal sealed class Rig : IAsyncDisposable
     public Secrets Secrets { get; }
     public DateTimeOffset Now => Clock.GetUtcNow();
 
-    public Rig()
+    public Rig(AppHome? home = null)
     {
-        Home = dirs.Home();
+        Home = home ?? dirs.Home();
 #if WINDOWS
         Secrets = new(new Platform.DpapiSecretStore(Home));
 #else

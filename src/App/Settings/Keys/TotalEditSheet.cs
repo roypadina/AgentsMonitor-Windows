@@ -123,7 +123,8 @@ internal static class TotalEditSheet
             done.IsEnabled = false;
             var words = name.Text;
             close();  // before the save: one that fails must not leave a dead sheet
-            await Task.WhenAll(store.RenameSpendGroup(group.Id, words), store.SetSpendGroupMembers(group.Id, members));
+            var rename = words != group.Name ? store.RenameSpendGroup(group.Id, words) : Task.CompletedTask;
+            await Task.WhenAll(rename, store.SetSpendGroupMembers(group.Id, members, editedFrom: group.Members));
         }
     }
 }

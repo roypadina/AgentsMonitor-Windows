@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Core/Core.csproj" />
+    <Project Path="src/Cli/Cli.csproj" />
     <Project Path="src/Platform/Platform.csproj" />
     <Project Path="src/App/App.csproj" />
   </Folder>

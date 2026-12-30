@@ -39,6 +39,7 @@ public static class OpenAI
         {
             Plan = Json.Str(root, "plan_type"),
             CreditsLeft = CreditsLeft(credits),
+            WorkspaceBlocked = reached,
             RoomOutsideLimits = reached ? false : CreditsRemain(credits),
             Notes = notes.ToSeq(),
             Resets = SavedResets(Json.Obj(root, "rate_limit_reset_credits")),

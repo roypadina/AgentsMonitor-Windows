@@ -257,6 +257,15 @@ public sealed partial class StoreSmokeTests
             _ = store.Refresh(force: true);
             var call = await request.NextClaude();
             await Until(() => store.AccountEmails.GetValueOrDefault(account.Id) == email);
+            if (email == "new@example.com")
+            {
+                var command = new CommandCall(["accounts", "show", "Work", "--json", "--emails"], null, home.UserHome);
+                var answer = await store.Commands("1").Run(command);
+                var row = Json.Parse(answer.Out);
+                Assert.Equal(email, Json.Str(row, "email"));
+                Assert.Equal("waiting", Json.Str(row, "state"));
+                Assert.Null(Json.At(row, "numbers"));
+            }
             call.Reply.SetException(new UsageException(UsageFault.Http, 500));
             await Until(() => !store.IsRefreshing);
             return store.States.GetValueOrDefault(account.Id);

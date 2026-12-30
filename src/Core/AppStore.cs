@@ -75,6 +75,9 @@ public sealed partial class AppStore : IAccountList
     /// <summary>The saved state could not be read for half a minute. The store goes on trying.</summary>
     public Action? OnBlocked { get; set; }
 
+    /// <summary>Captures the command snapshot on the store's thread before a write is queued.</summary>
+    public Func<byte[]>? CommandState { get; set; }
+
     public Seq<Account> Accounts { get; private set; } = [];
     IReadOnlyList<Account> IAccountList.Accounts => Accounts;
 
@@ -296,21 +299,55 @@ public sealed partial class AppStore : IAccountList
         finally { accountSaves.Remove(saving); }
     }
 
-    public Task Save()
+    public Task Save() => Save(coalesce: true);
+
+    private Task Save(bool coalesce)
     {
         if (!Loaded) return Task.CompletedTask;
-        if (accountImportWrite is { } importing) return TrackAccountSave(SaveAfterAccountImport(importing.Task));
+        if (accountImportWrite is { } importing) return TrackAccountSave(SaveAfterAccountImport(importing.Task, coalesce));
         var snapshot = Preferences(Accounts, Settings);
-        return Written(files.Enqueue(() => files.Write(snapshot), state: true));
+        var command = CaptureCommandState();
+        return Written(files.Enqueue(() =>
+        {
+            files.Write(snapshot);
+            TryWriteCommandState(command);
+        }, state: coalesce));
+    }
+
+    private Task SaveCommandState(bool final = false)
+    {
+        if (!Loaded || (stopping && !final) || CaptureCommandState() is not { } command) return Task.CompletedTask;
+        return files.Enqueue(() => TryWriteCommandState(command));
+    }
+
+    private byte[]? CaptureCommandState()
+    {
+        try { return CommandState?.Invoke(); }
+        catch (Exception ex)
+        {
+            OnFault?.Invoke(ex);
+            return null;
+        }
+    }
+
+    private void TryWriteCommandState(byte[]? command)
+    {
+        if (command is null) return;
+        // Preferences are already saved. The next save, poll or quit will try a fresh snapshot.
+        try { files.WriteCommandState(command); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            context.Post(_ => OnFault?.Invoke(ex), null);
+        }
     }
 
     private StateFile.Preferences Preferences(Seq<Account> accounts, Settings settings) =>
         new(accounts, settings, OpenRouterKeys, SpendRules, AnthropicKeyPrefs, SpendGroups, AnthropicPeriod, scannedProviders, App) { KeyMemory = keyMemory };
 
-    private async Task SaveAfterAccountImport(Task importing)
+    private async Task SaveAfterAccountImport(Task importing, bool coalesce)
     {
         await importing;
-        await Save();
+        await Save(coalesce);
     }
 
     private async Task Written(Task write)
@@ -338,20 +375,20 @@ public sealed partial class AppStore : IAccountList
 
     public Task RefreshEmails() => ReadEmails(Accounts);
 
-    private async Task ReadEmails(Seq<Account> accounts)
+    private async Task ReadEmails(Seq<Account> accounts, bool beforePoll = false)
     {
         var claude = accounts.Where(a => a.Provider == Provider.Claude).ToSeq();
         if (claude.Count == 0 || stopping) return;
         long read = ++emailRead;
         foreach (var account in claude) emailReads[account.Id] = read;
 
-        var readBack = await Task.Run(() => claude.Select(a =>
+        var readBack = await Task.WhenAll(claude.Select(a => Task.Run(() =>
         {
             string? email;
             try { email = a.LocalPath is { } folder ? readEmail(folder) : a.LoginEmail; }
             catch (Exception) { email = null; }  // only a line of text
             return (a.Id, Email: email);
-        }).ToArray());
+        })));
         if (stopping) return;
 
         var emails = AccountEmails;
@@ -366,6 +403,9 @@ public sealed partial class AppStore : IAccountList
                 lastSnapshot.Remove(id);
                 backoffState.Remove(id);
                 rateLimitedUntil.Remove(id);
+                SetState(id, new AccountState.Idle());
+                accountVersions[id] = Version(id) + 1;
+                if (!beforePoll && IsRefreshing) refreshPending = true;
             }
             knownEmails[id] = email;
         }
@@ -414,7 +454,9 @@ public sealed partial class AppStore : IAccountList
         NotifyChanged();
         try
         {
-            _ = RefreshEmails();  // the user may have signed in to another account in Claude Code
+            // Identify the login before issuing checks under the profile's current version.
+            await ReadEmails(Accounts, beforePoll: true);
+            if (stopping) return;
             var now = clock.GetUtcNow();
             long spendVersion = anthropicVersion;
             TrimHistory(now);
@@ -422,6 +464,10 @@ public sealed partial class AppStore : IAccountList
             countedCheck = false;
             foreach (var account in Accounts)
             {
+                // A forced check is for what is new. Own Claude logins have no shared cache.
+                if (account.Provider == Provider.Claude && account.Kind is AccountKind.Remote &&
+                    States.GetValueOrDefault(account.Id) is AccountState.Ok ok && Within(MinRefreshInterval, ok.Snapshot.FetchedAt, now))
+                    continue;
                 long version = Version(account.Id);
                 if (rateLimitedUntil.TryGetValue(account.Id, out var until) && until > now && until - now <= BackoffLadder.Longest)
                 {
@@ -460,6 +506,7 @@ public sealed partial class AppStore : IAccountList
                 IsRefreshing = false;
                 LastRefresh = clock.GetUtcNow();
                 NotifyChanged();
+                await BestEffort(SaveCommandState());
             }
         }
     }
@@ -487,6 +534,7 @@ public sealed partial class AppStore : IAccountList
         }
         Apply([(id, version, state)], clock.GetUtcNow());
         SaveAlertMemory();
+        await BestEffort(SaveCommandState());
     }
 
     private async Task<AccountState> FetchGemini(bool fresh, CancellationToken stop)
@@ -699,10 +747,12 @@ public sealed partial class AppStore : IAccountList
         if (unsaved) _ = BestEffort(Save());
         try
         {
-            await DrainWrites().WaitAsync(TimeSpan.FromSeconds(3), clock);
+            if (CommandState is null) await DrainWrites().WaitAsync(TimeSpan.FromSeconds(3), clock);
+            else await DrainWrites();
         }
         catch (TimeoutException) { }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        await BestEffort(SaveCommandState(final: true));
     }
 
     private async Task DrainWrites()

@@ -111,7 +111,7 @@ public sealed class LoginFiles(AppHome home, TimeProvider clock)
 
     private void Guard(string path)
     {
-        if (home.MadeUp && !Path.GetFullPath(path).StartsWith(Path.GetFullPath(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase))
+        if (home.MadeUp && !CommandPlace.Under(CommandPlace.Resolve(path), CommandPlace.Resolve(Path.GetTempPath())))
             throw new InvalidOperationException("With a made-up home only sign-ins in the temp folder are read.");
     }
 }

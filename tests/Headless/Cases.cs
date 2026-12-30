@@ -254,6 +254,7 @@ internal static partial class Cases
             rig.Server.Script("claude/usage", new Step { Status = 429, Headers = headers });
             rig.Server.Forget();
             if (headers.Count > 0) await rig.Done(app.Store.SetAccounts([account], []));
+            rig.Clock.Advance(TimeSpan.FromSeconds(20));
             foreach (var minutes in new[] { 3, 6, 12, 15, 15 })
             {
                 // Not ticking: the wait counts from the moment the answer came.

@@ -9,4 +9,13 @@
 #define DataDir "{localappdata}\AgentsMonitor"
 #define SettingsFiles "state.json"
 #define OldUninstallKey "AgentsMonitor"
+; Copy and check the command first. The shared uninstall moves the whole program folder.
+#define FirstFolder "bin"
 #include "external\PadinaDesignSystem\windows\Setup\padina.iss"
+
+
+[Setup]
+ChangesEnvironment=yes
+
+[UninstallDelete]
+Type: dirifempty; Name: "{app}\bin"
