@@ -14,3 +14,5 @@ pin `external/AgentsMonitor` has passed one. States: `to do`, `done` and the com
 | Version number, release texts and the test plan of 1.25.2 | `0498fb0`, `24b1c4a` | 2026-12-29 | not for Windows: the Mac app's own |
 | A typed report (bug or feature request) is back after a quit, an update or a crash | `be81259` | 2026-12-29 | done `6601d20` |
 | Export and import of the account list, with Undo Import; the sign-in sheet's words also fit a first sign-in | `4298c53` | 2026-12-30 | done `dd7db17` |
+| The name column of the cards takes the room the bars can spare, a longer name is cut in the middle; the tray text starts with the app's name as the Mac's spoken label | `2305556` | 2026-12-30 | done `c26b55a` |
+| Settings, API Keys: how new keys start (show, in Total, collapsed, menu bar), "1 new key, hidden", in the account file too | `35c9770` | 2026-12-30 | no answer yet |
