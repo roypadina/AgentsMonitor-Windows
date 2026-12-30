@@ -2,6 +2,8 @@
 using System.Collections.Immutable;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using AgentsMonitor.App;
@@ -56,8 +58,8 @@ public sealed class NewKeyPictures
             var box = Box(name);
             Assert.True(box.IsEnabled);
             Assert.True(box.Focusable);
-            box.IsChecked = on;
-            box.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            // As a screen reader does it: the box saves what the user toggles, not what code sets.
+            if (box.IsChecked != on) ((IToggleProvider)new CheckBoxAutomationPeer(box).GetPattern(PatternInterface.Toggle)!).Toggle();
             await WpfHost.Settle();
         }
         async Task Press(string name)
