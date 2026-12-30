@@ -111,6 +111,24 @@ public sealed class PlacementTests
         Assert.Equal("Work", store.Accounts[0].Name);
     });
 
+    [Fact]
+    public Task UnchangedAccountNameFieldKeepsTheCommandsRename() => OneThread.Run(async () =>
+    {
+        await using var test = new LimitStore(DateTimeOffset.FromUnixTimeSeconds(1_000_000));
+        var store = test.Store;
+        var opened = new Account { Name = "Old", Kind = new AccountKind.Remote() };
+        await store.SetAccounts([opened], []);
+        var changes = new AccountChanges(test.Home, test.LoginFiles, test.Profiles, test.Credentials, store, new NoQuestions(),
+            (_, _) => throw new InvalidOperationException());
+        var answer = await store.Commands("1").Run(new(["accounts", "rename", Json.Id(opened.Id), "Renamed"], null, test.Home.UserHome));
+        Assert.True(answer.Exit == 0, answer.Err);
+
+        await changes.Rename(opened.Id, " Old ", editedFrom: opened.Name);
+        Assert.Equal("Renamed", Assert.Single(store.Accounts).Name);
+        await changes.Rename(opened.Id, " Typed ", editedFrom: opened.Name);
+        Assert.Equal("Typed", Assert.Single(store.Accounts).Name);
+    });
+
     private sealed class NoQuestions : IQuestions
     {
         public bool InFront => throw new InvalidOperationException();

@@ -166,6 +166,9 @@ public sealed class AccountChanges(AppHome home, LoginFiles files, ClaudeProfile
         if (CanRename(name)) await list.SetAccounts([.. list.Accounts.Select(a => a.Id == id ? a with { Name = name.Trim() } : a)], []);
     }
 
+    public Task Rename(Guid id, string name, string editedFrom) =>
+        name.Trim() == editedFrom.Trim() ? Task.CompletedTask : Rename(id, name);
+
     /// <summary>
     /// After a question, as the Delete key is close at hand here. Also deletes the login the app stored for a Claude account (own, or one converted to
     /// a Claude Code login, which keeps it). Never Claude Code's or Codex's.

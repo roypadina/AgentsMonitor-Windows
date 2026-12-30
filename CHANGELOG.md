@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Saving a spend alert keeps changes a command made to parts you left alone. The alert type, unit and amount stay together.
+- Confirming an unchanged OpenRouter key name keeps a command's rename.
+- Confirming an unchanged account name keeps a command's rename.
+- A usage check can finish while a command runs without making it fail.
+
 ## [1.25.8] - 2026-12-30
 
 The first public version, a beta. Agents Monitor shows the usage limits of your coding agents and what your API keys spend, by the clock on Windows, and warns you before you hit a limit. It works with the account list of Agents Monitor for the Mac.

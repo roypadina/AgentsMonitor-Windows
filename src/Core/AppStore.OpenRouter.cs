@@ -424,6 +424,35 @@ public sealed partial class AppStore
         return Save();
     }
 
+    public Task SetNickname(string? nickname, string keyId, string? editedFrom) =>
+        TrimmedOrNull(nickname) == TrimmedOrNull(editedFrom) ? Task.CompletedTask : SetNickname(nickname, keyId);
+
+    public Task SaveSpendRule(SpendRule rule, SpendRule? editedFrom)
+    {
+        if (editedFrom is null)
+            SpendRules = SpendRules.Append(rule).ToSeq();
+        else
+        {
+            if (SpendRules.FirstOrDefault(r => r.Id == rule.Id) is not { } current) return Task.CompletedTask;
+            // Kind and unit determine what the amount means, so keep the three together.
+            var value = (rule.Kind, rule.Unit, rule.Threshold) != (editedFrom.Kind, editedFrom.Unit, editedFrom.Threshold)
+                ? rule : current;
+            var merged = current with
+            {
+                Kind = value.Kind,
+                Scope = value.Kind != current.Kind || rule.Scope != editedFrom.Scope ? rule.Scope : current.Scope,
+                Window = rule.Window != editedFrom.Window ? rule.Window : current.Window,
+                Unit = value.Unit,
+                Threshold = value.Threshold,
+                Level = rule.Level != editedFrom.Level ? rule.Level : current.Level,
+            };
+            if (merged.Kind == SpendRuleKind.CapRemaining && merged.Scope is SpendScope.AllKeys)
+                merged = merged with { Kind = rule.Kind, Scope = rule.Scope, Unit = rule.Unit, Threshold = rule.Threshold };
+            SpendRules = SpendRules.Select(r => r.Id == rule.Id ? merged : r).ToSeq();
+        }
+        return Save();
+    }
+
     private static string? TrimmedOrNull(string? text) => text?.Trim() is { Length: > 0 } value ? value : null;
 
     private void UpdateOpenRouterKeys(Seq<OpenRouterKeyConfig> keys)

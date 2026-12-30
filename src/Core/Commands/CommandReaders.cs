@@ -20,7 +20,6 @@ internal sealed partial class CommandReaders(CommandState state, CommandArgument
     private static DateTimeOffset? At(JsonNode? row, string key) => Epoch(Json.At(row, key));
     private static IEnumerable<JsonObject> Rows(JsonNode? row, string key) => Json.Arr(row, key)?.OfType<JsonObject>() ?? [];
     private static bool Blocks(JsonObject window) => S(window, "kind") is "session" or "week" or "month";
-    private static bool NeedsUser(JsonObject account) => S(account, "state") is "signed-out" or "refused" or "needs-sign-in";
     private static string Login(JsonObject account) => account["folder"] is null ? "own" : "folder";
     private static bool Hidden(JsonObject account) => S(account, "name")?.Contains('@') == true;
     private string Name(JsonObject account) => Emails ? S(account, "name") ?? "" : PrivateAccount(account);

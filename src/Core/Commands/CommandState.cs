@@ -53,9 +53,25 @@ internal sealed class CommandState(JsonObject document)
     public byte[] Encode() => Encoding.UTF8.GetBytes(Write(Document) + "\n");
     public CommandState Clone() => new((JsonObject)Document.DeepClone());
 
-    public bool Matches(CommandState other) => Document.Count == other.Document.Count &&
-        Document.All(field => field.Key == "savedAt" ||
-            other.Document.TryGetPropertyValue(field.Key, out var value) && JsonNode.DeepEquals(field.Value, value));
+    public bool Matches(CommandState other) => JsonNode.DeepEquals(Basis(), other.Basis());
+
+    private JsonObject Basis()
+    {
+        // Poll readings can change during a command. Account status and configuration still count.
+        var state = Clone();
+        foreach (var field in new[] { "savedAt", "lastAt", "refreshing", "balance", "sources" })
+            state.Document.Remove(field);
+        foreach (var profile in state.Profiles)
+        {
+            if (!NeedsUser(profile)) profile.Remove("state");
+            foreach (var field in new[] { "numbers", "retryAt", "error" })
+                profile.Remove(field);
+        }
+        foreach (var key in state.Keys.OfType<JsonObject>())
+            foreach (var field in new[] { "today", "week", "month", "stale", "error" })
+                key.Remove(field);
+        return state.Document;
+    }
 
     public static string? DisplayPath(string? path, string home)
     {
@@ -82,6 +98,8 @@ internal sealed class CommandState(JsonObject document)
         string name = Json.Str(account, "name") ?? "";
         return name.Contains('@') ? $"{ProviderLabel(account)} {Id(account)[..8]}" : name;
     }
+
+    public static bool NeedsUser(JsonObject profile) => Json.Str(profile, "state") is "signed-out" or "refused" or "needs-sign-in";
 
     public static string Id(JsonObject obj) => Json.Str(obj, "id") ?? "";
     public static string ProviderLabel(JsonObject account) =>

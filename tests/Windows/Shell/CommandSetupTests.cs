@@ -89,19 +89,25 @@ public sealed class CommandSetupTests
     {
         using var scene = Scenes.Load("sheets");
         var store = scene.Store;
+        var account = store.Accounts[0];
         var total = store.SpendGroups[0];
         var rule = store.SpendRules[0];
+        var accountSheet = RenameAccountSheet.Build(scene.Shell, account, () => { });
         var totalSheet = TotalEditSheet.Build(store, total, () => { });
         var ruleSheet = SpendRuleSheet.Build(store, rule, false, () => { });
         // The scene's store is not started, so it takes no commands: the changes a command makes, made here.
+        await store.RenameAccount(account.Id, "Changed by command");
         await store.RenameSpendGroup(total.Id, "Changed by command");
-        store.SpendRules = store.SpendRules.Select(r => r.Id == rule.Id ? r with { Enabled = !r.Enabled } : r).ToSeq();
+        store.SpendRules = store.SpendRules.Select(r => r.Id == rule.Id ? r with { Enabled = !r.Enabled, Threshold = r.Threshold + 10 } : r).ToSeq();
+        Press(accountSheet, "Rename");
         Press(totalSheet, "Done");
         Press(ruleSheet, "Save");
 
+        Assert.Equal("Changed by command", store.Accounts[0].Name);
         Assert.Equal("Changed by command", store.SpendGroups.Single(g => g.Id == total.Id).Name);
         var saved = store.SpendRules.Single(r => r.Id == rule.Id);
         Assert.Equal(!rule.Enabled, saved.Enabled);
+        Assert.Equal(rule.Threshold + 10, saved.Threshold);
 
         var removedRuleSheet = SpendRuleSheet.Build(store, saved, false, () => { });
         store.SpendRules = store.SpendRules.Where(r => r.Id != saved.Id).ToSeq();

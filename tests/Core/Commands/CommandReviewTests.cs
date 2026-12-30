@@ -106,6 +106,63 @@ public sealed class CommandReviewTests
     });
 
     [Fact]
+    public Task SpendRuleSheetMergesItsEditsWithTheCommandsEdits() => SpendStore.Run(async fixture =>
+    {
+        var store = fixture.Store;
+        store.Settings = store.Settings with { CommandsMayChangeProtected = true };
+        var opened = new SpendRule { Scope = new SpendScope.EachKey() };
+        store.SpendRules = [opened];
+        var id = Json.Id(opened.Id);
+        var host = store.Commands("1");
+        await Ask(host, fixture.Home, "rules", "edit", id, "--amount", "20", "--json");
+        await Ask(host, fixture.Home, "rules", "disable", id, "--json");
+        var draft = opened with { Level = AlertLevel.Critical };
+
+        await store.SaveSpendRule(draft, opened);
+        Assert.Equal(draft with { Threshold = 20, Enabled = false }, Assert.Single(store.SpendRules));
+        await store.SaveSpendRule(draft with { Threshold = 30 }, opened);
+        Assert.Equal(30, Assert.Single(store.SpendRules).Threshold);
+
+        // The sheet changes only the unit and takes its kind, scope and amount back with it.
+        opened = Assert.Single(store.SpendRules) with { Kind = SpendRuleKind.CapRemaining };
+        store.SpendRules = [opened];
+        await Ask(host, fixture.Home, "rules", "edit", id, "--kind", "spend", "--scope", "all", "--amount", "40", "--json");
+        draft = opened with { Unit = SpendUnit.Percent };
+        await store.SaveSpendRule(draft, opened);
+        Assert.Equal(draft, Assert.Single(store.SpendRules));
+
+        // The sheet's amount is in dollars, even though the command switched to percent.
+        store.SpendRules = [opened];
+        await Ask(host, fixture.Home, "rules", "edit", id, "--unit", "percent", "--json");
+        draft = opened with { Threshold = 35 };
+        await store.SaveSpendRule(draft, opened);
+        Assert.Equal(draft, Assert.Single(store.SpendRules));
+
+        // The sheet's scope cannot be combined with the command's cap value.
+        opened = draft with { Kind = SpendRuleKind.Spend };
+        store.SpendRules = [opened];
+        await Ask(host, fixture.Home, "rules", "edit", id, "--kind", "cap-remaining", "--unit", "percent", "--amount", "50", "--json");
+        draft = opened with { Scope = new SpendScope.AllKeys() };
+        await store.SaveSpendRule(draft, opened);
+        Assert.Equal(draft, Assert.Single(store.SpendRules));
+    });
+
+    [Theory]
+    [InlineData("old", " old ")]
+    [InlineData(null, " ")]
+    public Task UnchangedKeyNameFieldKeepsTheCommandsRename(string? opened, string entered) => SpendStore.Run(async fixture =>
+    {
+        var store = fixture.Store;
+        await fixture.LoadKeys(new OpenRouterKeyConfig { Id = "key-1", Source = KeySource.Managed, Nickname = opened });
+        await Ask(store.Commands("1"), fixture.Home, "keys", "rename", "or:key-1", "Renamed", "--json");
+
+        await store.SetNickname(entered, "key-1", editedFrom: opened);
+        Assert.Equal("Renamed", Assert.Single(store.OpenRouterKeys).Nickname);
+        await store.SetNickname(" Typed ", "key-1", editedFrom: opened);
+        Assert.Equal("Typed", Assert.Single(store.OpenRouterKeys).Nickname);
+    });
+
+    [Fact]
     public Task CommandSucceedsWhenTheSnapshotWriteFailsAndTheNextPollRetriesIt() => OneThread.Run(async () =>
     {
         using var dirs = new TestDirs();

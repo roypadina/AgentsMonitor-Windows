@@ -22,7 +22,7 @@ internal static class RenameAccountSheet
             if (!AccountChanges.CanRename(name.Text)) return;
             var words = name.Text;
             close();  // before the save: one that fails must not leave a dead sheet
-            await shell.Backend.Changes.Rename(account.Id, words);
+            await shell.Backend.Changes.Rename(account.Id, words, editedFrom: account.Name);
         }
 
         var rename = new PDButton("Rename", Save, "Use this name (Enter)", PDButtonKind.Filled).Default();

@@ -5,6 +5,63 @@ namespace AgentsMonitor.Tests;
 
 public sealed class CommandStateTests
 {
+    [Theory]
+    [InlineData("waiting")]
+    [InlineData("ok")]
+    [InlineData("stale")]
+    [InlineData("paused")]
+    [InlineData("failed")]
+    public void MatchesIgnoresAnUpdatedUsageCheck(string previousState)
+    {
+        var state = CommandState.Create("1", DateTimeOffset.UnixEpoch);
+        state.Accounts.Add(new JsonObject { ["state"] = previousState, ["error"] = "Old reading error" });
+        state.Keys.Add(new JsonObject { ["ref"] = "or:key-1", ["stale"] = true, ["error"] = "Old key error" });
+        var after = state.Clone();
+        after.Document["savedAt"] = 60;
+        after.Document["lastAt"] = 60;
+        after.Document["refreshing"] = true;
+        after.Document["balance"] = 9;
+        state.Document["sources"]!["openRouter"] = "waiting";
+        after.Document["sources"]!["openRouter"] = "ok";
+        after.Document["sources"]!["anthropic"] = "stale";
+        after.Accounts[0]!["state"] = "ok";
+        after.Accounts[0]!["numbers"] = new JsonObject { ["at"] = 60 };
+        after.Accounts[0]!["retryAt"] = 120;
+        after.Accounts[0]!.AsObject().Remove("error");
+        after.Keys[0]!["stale"] = false;
+        after.Keys[0]!.AsObject().Remove("error");
+        after.Keys[0]!["today"] = 1;
+        after.Keys[0]!["week"] = 2;
+        after.Keys[0]!["month"] = 3;
+
+        Assert.True(state.Matches(after));
+        Assert.True(after.Matches(state));
+        Assert.NotNull(after.Document["lastAt"]);
+        Assert.NotNull(state.Accounts[0]!["error"]);
+    }
+
+    [Theory]
+    [InlineData("signed-out")]
+    [InlineData("refused")]
+    [InlineData("needs-sign-in")]
+    public void MatchesRejectsChangedSettingsOrLoginStatusEvenWithNewReadings(string loginState)
+    {
+        var state = CommandState.Create("1", DateTimeOffset.UnixEpoch);
+        state.Settings["app.pollSeconds"] = 300;
+        state.Accounts.Add(new JsonObject { ["state"] = "ok" });
+        var after = state.Clone();
+        after.Document["lastAt"] = 60;
+
+        after.Settings["app.pollSeconds"] = 60;
+        Assert.False(state.Matches(after));
+        Assert.False(after.Matches(state));
+        after.Settings["app.pollSeconds"] = 300;
+
+        after.Accounts[0]!["state"] = loginState;
+        Assert.False(state.Matches(after));
+        Assert.False(after.Matches(state));
+    }
+
     [Fact]
     public void ProtectionIsSavedButNotExported()
     {

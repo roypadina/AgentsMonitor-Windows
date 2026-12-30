@@ -276,7 +276,7 @@ internal static class OpenRouterPage
                 {
                     var name = field.Text;
                     End();
-                    await store.SetNickname(name, key.Id);
+                    await store.SetNickname(name, key.Id, key.Nickname);
                 }
 
                 void End()

@@ -14,7 +14,9 @@ internal static class SpendRuleSheet
 
     public static PDSetupSheet Build(AppStore store, SpendRule rule, bool isNew, Action close)
     {
-        var amount = Field("Amount", rule.Threshold.ToString("g6", CultureInfo.InvariantCulture));
+        var opened = rule;
+        var openedAmount = rule.Threshold.ToString("g6", CultureInfo.InvariantCulture);
+        var amount = Field("Amount", openedAmount);
         amount.Width = 80;
         var save = new PDButton(isNew ? "Add" : "Save", () => { }, isNew ? "Add this alert (Enter)" : "Save the changes (Enter)", PDButtonKind.Filled).Default();
         var canUseBalance = store.Settings.OpenRouter.ManagementKeyConfigured;
@@ -105,18 +107,14 @@ internal static class SpendRuleSheet
         {
             if (!save.IsEnabled || Amount() is not { } value) return;
             save.IsEnabled = false;
-            rule = rule with { Threshold = value };
-            var all = store.SpendRules;
-            var existing = all.FirstOrDefault(r => r.Id == rule.Id);
-            if (!isNew && existing is null)
+            var draft = rule with
             {
-                close();
-                return;
-            }
-            store.SpendRules = existing is null ? all.Append(rule).ToSeq() :
-                all.Select(r => r.Id == rule.Id ? rule with { Enabled = r.Enabled } : r).ToSeq();
-            close();  // before the save: one that fails must not leave a dead sheet
-            await store.Save();
+                Threshold = amount.Text.Trim() == openedAmount ? opened.Threshold : value,
+                Unit = rule.Kind == SpendRuleKind.CapRemaining ? rule.Unit : SpendUnit.Usd,
+            };
+            var saving = store.SaveSpendRule(draft, isNew ? null : opened);
+            close();
+            await saving;
         }
     }
 
