@@ -38,7 +38,7 @@ public sealed class StartTests : IDisposable
         Assert.Throws<ArgumentException>(() => StartOptions.Read(["--hom", dirs.New()], debugBuild: false));
         Assert.Throws<ArgumentException>(() => StartOptions.Read(["--home"], debugBuild: false));
         Assert.Throws<ArgumentException>(() => StartOptions.Read(["--home", dirs.New(), "--real-home"], debugBuild: true));
-        Assert.Throws<InvalidOperationException>(() => StartOptions.Read(["--home", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)], debugBuild: true));
+        Assert.Throws<ArgumentException>(() => StartOptions.Read(["--home", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)], debugBuild: true));
     }
 
     [Theory]

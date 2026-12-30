@@ -43,8 +43,7 @@ public sealed class AccountImportPathsTests
     {
         using var dirs = new TestDirs();
         var home = dirs.Home();
-        var target = Directory.CreateDirectory(Path.Combine(home.UserHome, "other")).FullName;
-        Directory.CreateDirectory(home.Data);
+        var target = Directory.CreateDirectory(Path.Combine(home.Data, "other")).FullName;  // elsewhere the made-up home itself refuses
         var backupDirectory = Path.GetDirectoryName(home.AccountImportBackup)!;
         await CreateJunction(backupDirectory, target);
         try

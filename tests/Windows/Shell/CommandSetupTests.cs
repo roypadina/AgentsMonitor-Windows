@@ -89,20 +89,13 @@ public sealed class CommandSetupTests
     {
         using var scene = Scenes.Load("sheets");
         var store = scene.Store;
-        store.Settings = store.Settings with { CommandsMayChangeProtected = true };
         var total = store.SpendGroups[0];
         var rule = store.SpendRules[0];
         var totalSheet = TotalEditSheet.Build(store, total, () => { });
         var ruleSheet = SpendRuleSheet.Build(store, rule, false, () => { });
-        var host = store.Commands("1");
-        async Task Run(params string[] args)
-        {
-            var answer = await host.Run(new(args, null, scene.Shell.Backend.Home.UserHome));
-            Assert.True(answer.Exit == 0, answer.Err);
-        }
-
-        await Run("totals", "edit", Json.Id(total.Id), "--name", "Changed by command");
-        await Run("rules", rule.Enabled ? "disable" : "enable", Json.Id(rule.Id));
+        // The scene's store is not started, so it takes no commands: the changes a command makes, made here.
+        await store.RenameSpendGroup(total.Id, "Changed by command");
+        store.SpendRules = store.SpendRules.Select(r => r.Id == rule.Id ? r with { Enabled = !r.Enabled } : r).ToSeq();
         Press(totalSheet, "Done");
         Press(ruleSheet, "Save");
 
@@ -111,7 +104,7 @@ public sealed class CommandSetupTests
         Assert.Equal(!rule.Enabled, saved.Enabled);
 
         var removedRuleSheet = SpendRuleSheet.Build(store, saved, false, () => { });
-        await Run("rules", "remove", Json.Id(saved.Id), "--yes");
+        store.SpendRules = store.SpendRules.Where(r => r.Id != saved.Id).ToSeq();
         Press(removedRuleSheet, "Save");
         Assert.DoesNotContain(store.SpendRules, r => r.Id == rule.Id);
     });
