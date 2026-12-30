@@ -71,14 +71,15 @@ internal static class WelcomeWindow
                 "Claude Code and Codex logins on this PC are added automatically and read only to ask each provider for your usage. Add more, and Gemini, in Settings › Accounts."),
             Row("\uE897", "Icon missing?",
                 "New icons hide behind the ^ arrow at the corner of the taskbar. Drag the icon out, or go to Windows Settings › Personalization › Taskbar. While it runs, opening Agents Monitor again from the Start menu opens Settings."),
-            new PDGroup("", startup),
-            UsageSettings.WelcomeGroup(usage, "Settings › General › Usage Data"),
             new PDGroup("", new PDLine("Free and open source",
                 "If Agents Monitor saves you time, a coffee on Ko-fi keeps the next one coming.",
-                new PDButton("Support on Ko-fi ☕", support, "Open ko-fi.com in the browser"))))
+                new PDButton("Support on Ko-fi ☕", support, "Open ko-fi.com in the browser"))),
+            new PDGroup("", startup))
             .Margin(24, 24, 24, 16);
-        var buttons = Fill(new Border(), left: new PDButton("Open Settings", settings, "Accounts, alerts and the look"),
-            right: new PDButton("Done", done, "Close (Enter)", PDButtonKind.Filled).Default()).Margin(24, 0, 24, 24);
+        // The usage switch stays with the buttons, under what scrolls: whoever can press one has had it on screen.
+        var buttons = V(16, UsageSettings.WelcomeGroup(usage, "Settings › General › Usage Data"),
+            Fill(new Border(), left: new PDButton("Open Settings", settings, "Accounts, alerts and the look"),
+                right: new PDButton("Done", done, "Close (Enter)", PDButtonKind.Filled).Default())).Margin(24, 0, 24, 24);
         var body = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         // The buttons are docked first, so the keyboard's order has to be said.
         foreach (var (part, order) in new (FrameworkElement, int)[] { (body, 0), (buttons, 1) })

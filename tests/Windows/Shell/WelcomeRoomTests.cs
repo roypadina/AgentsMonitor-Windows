@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Media;
 using AgentsMonitor.App;
 using PadinaDesign;
 using PadinaKit;
@@ -49,6 +50,7 @@ public sealed class WelcomeRoomTests
                 var sheet = (DockPanel)((Border)outer.Content).Child;
                 var buttons = (FrameworkElement)sheet.Children[0];
                 var at = buttons.TransformToAncestor(outer).TransformBounds(new Rect(buttons.RenderSize));
+                Assert.Contains("Share anonymous usage data", Names(buttons));
                 Assert.True(at.Top >= 0 && at.Bottom <= outer.ActualHeight + 0.5, $"{screen}: buttons at {at} in {outer.ActualHeight}");
                 if (screen != "125") continue;
                 var (width, height, title) = (window.Width, window.Height, window.Title);
@@ -63,6 +65,10 @@ public sealed class WelcomeRoomTests
             }
         }
     });
+
+    private static IEnumerable<string> Names(DependencyObject from) => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(from))
+        .Select(i => VisualTreeHelper.GetChild(from, i))
+        .SelectMany(child => Names(child).Prepend(AutomationProperties.GetName(child)));
 
     [Fact]
     public Task AnAutomationToggleSavesAndACodeChangeDoesNot() => WpfHost.Run(() =>
