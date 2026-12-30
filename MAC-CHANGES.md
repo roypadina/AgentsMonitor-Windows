@@ -16,3 +16,4 @@ pin `external/AgentsMonitor` has passed one. States: `to do`, `done` and the com
 | Export and import of the account list, with Undo Import; the sign-in sheet's words also fit a first sign-in | `4298c53` | 2026-12-30 | done `dd7db17` |
 | The name column of the cards takes the room the bars can spare, a longer name is cut in the middle; the tray text starts with the app's name as the Mac's spoken label | `2305556` | 2026-12-30 | done `c26b55a` |
 | Settings, API Keys: how new keys start (show, in Total, collapsed, menu bar), "1 new key, hidden", in the account file too | `35c9770` | 2026-12-30 | to do |
+| Undo Import is offered only while something of the import is left to undo | `674b7c0` | 2026-12-30 | done `769538d` |
