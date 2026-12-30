@@ -136,7 +136,7 @@ public sealed class CommandStateTests
     });
 
     [Fact]
-    public Task CommandImportSavesAnUndoWithoutPollingOrChangingProtection() => OneThread.Run(async () =>
+    public Task CommandImportSavesAnUndoAndChecksTheAddedAccount() => OneThread.Run(async () =>
     {
         using var dirs = new TestDirs();
         var home = dirs.Home();
@@ -161,9 +161,12 @@ public sealed class CommandStateTests
             Assert.True(store.Settings.CommandsMayChangeProtected);
             Assert.True(store.CanUndoAccountImport);
             Assert.True(File.Exists(home.AccountImportBackup));
-            Assert.Equal(now.AddSeconds(-321), store.LastRefresh);
-            Assert.False(store.IsRefreshing);
+            // The answer does not wait for the check of the added account.
+            Assert.True(store.IsRefreshing);
             Assert.Equal(60, Json.Int(CommandState.Decode(await File.ReadAllBytesAsync(home.File(CommandPlace.StateFileName)))!.Settings, "app.pollSeconds"));
+
+            for (var left = 1000; store.IsRefreshing && left > 0; left--) await Task.Delay(10);
+            Assert.Equal(now, store.LastRefresh);
 
             var plan = await store.PlanAccountImport(AccountFile.Read(file.Bytes), takeSettings: true);
             store.Settings = store.Settings with { CommandsMayChangeProtected = false };

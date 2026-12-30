@@ -218,6 +218,7 @@ public sealed class CommandEngine(string? version = null, Func<Guid>? makeId = n
             if (!state.Matches(host.State())) throw CommandFailure.Changed();
             preview.CheckProtection(false);
             if (plan.HasChanges) await host.ApplyImport(plan, newId);
+            if (plan.Additions.Count > 0) _ = host.Refresh();
             return answer;
         }
         catch (Exception ex)

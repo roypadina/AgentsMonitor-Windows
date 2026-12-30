@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Confirming an unchanged OpenRouter key name keeps a command's rename.
 - Confirming an unchanged account name keeps a command's rename.
 - A usage check can finish while a command runs without making it fail.
+- Accounts added with `agents-monitor settings import` are checked at once.
 
 ## [1.25.8] - 2026-12-30
 
