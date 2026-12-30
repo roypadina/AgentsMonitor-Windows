@@ -43,6 +43,16 @@ public sealed record KeyPrefs
     }
 }
 
+/// <summary>Where a key shows and whether it counts when the app sees it for the first time (Settings, API Keys, New keys start with).</summary>
+public sealed record NewKeyDefaults(Placement Placement = Placement.More, bool Counted = true)
+{
+    public JsonObject Write() => new() { ["placement"] = Placement.Stored(), ["counted"] = Counted };
+
+    /// <summary>Lenient, as <see cref="KeyPrefs"/>.</summary>
+    public static NewKeyDefaults Read(JsonNode? n) => new(
+        Placements.Parse(Json.Str(n, "placement")) ?? Placement.More, StoredJson.Boolean(Json.At(n, "counted")) ?? true);
+}
+
 public sealed record SpendGroup
 {
     public Guid Id { get; init; } = Guid.NewGuid();

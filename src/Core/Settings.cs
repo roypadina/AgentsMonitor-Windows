@@ -23,6 +23,7 @@ public sealed record Settings
     public ProviderBadgeStyle ProviderBadge { get; init; } = ProviderBadgeStyle.IconAndName;
     public bool ProviderColors { get; init; } = true;
     public OpenRouterSettings OpenRouter { get; init; } = new();
+    public NewKeyDefaults NewKeys { get; init; } = new();
     /// <summary>"warning" / "critical" to a pop-up style's stored name; only the user's choices.</summary>
     public IReadOnlyDictionary<string, string> AlertStyles { get; init; } = new Dictionary<string, string>();
     public bool GroupAlwaysExpanded { get; init; }
@@ -51,6 +52,7 @@ public sealed record Settings
         ["providerBadge"] = Names.Of(ProviderBadge),
         ["providerColors"] = ProviderColors,
         ["openRouter"] = OpenRouter.Write(),
+        ["newKeys"] = NewKeys.Write(),
         ["alertStyles"] = new JsonObject(AlertStyles.Select(pair =>
             new KeyValuePair<string, JsonNode?>(pair.Key, JsonValue.Create(pair.Value)))),
         ["groupAlwaysExpanded"] = GroupAlwaysExpanded,
@@ -82,6 +84,7 @@ public sealed record Settings
                 ProviderBadge = StoredJson.Optional(obj, "providerBadge", node => Names.Parse<ProviderBadgeStyle>(Json.Str(node))) ?? d.ProviderBadge,
                 ProviderColors = StoredJson.Bool(obj, "providerColors") ?? d.ProviderColors,
                 OpenRouter = StoredJson.Optional(obj, "openRouter", OpenRouterSettings.Read) ?? d.OpenRouter,
+                NewKeys = NewKeyDefaults.Read(Json.At(obj, "newKeys")),
                 GroupAlwaysExpanded = StoredJson.Bool(obj, "groupAlwaysExpanded") ?? d.GroupAlwaysExpanded,
                 Look = Look.Read(Json.At(obj, "look")) ?? LegacyLook(obj),
                 AlertStyles = ReadAlertStyles(Json.Obj(obj, "alertStyles")),

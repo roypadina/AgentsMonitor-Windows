@@ -54,7 +54,7 @@ public sealed class AccountFile
     private static readonly string[] AccountKeys = ["name", "provider", "folder", "ownLogin", "placement", "desktopAlerts"];
     private static readonly string[] SettingsKeys = ["pollSeconds", "thresholds", "menuBarShowSpend", "look", "toastEnabled",
         "soundEnabled", "extraUsageAlerts", "alertsEnabled", "warningAlerts", "criticalAlerts", "providerBadge", "providerColors",
-        "alertStyles", "groupAlwaysExpanded"];
+        "newKeys", "alertStyles", "groupAlwaysExpanded"];
 
     public sealed record Exported(string Text, Seq<string> Included, Seq<string> LeftOut)
     {
@@ -478,7 +478,7 @@ public sealed class AccountFile
         var array = items.Length == 0 ? "[]" : "[\n    " + string.Join(",\n    ", items) + "\n  ]";
         var settingsText = Object(settings, SettingsKeys, 1, (key, value) =>
         {
-            if (key is not ("thresholds" or "look" or "alertStyles")) return Scalar(value);
+            if (key is not ("thresholds" or "look" or "newKeys" or "alertStyles")) return Scalar(value);
             if (value is not JsonObject nested) throw new AccountFileException(AccountFileError.Damaged);
             var order = key == "alertStyles" ? nested.Select(p => p.Key).Order(StringComparer.Ordinal) :
                 AccountFileSetting.Fields.Where(f => f.Group == key).Select(f => f.Name);
@@ -614,6 +614,13 @@ internal sealed record AccountFileSetting(string Key, AccountFileSetting.Kind Ty
         Bool("criticalAlerts", s => s.CriticalAlerts, (s, v) => s with { CriticalAlerts = v }),
         Choice("providerBadge", s => s.ProviderBadge, (s, v) => s with { ProviderBadge = v }),
         Bool("providerColors", s => s.ProviderColors, (s, v) => s with { ProviderColors = v }),
+        // Not in the files of an earlier version.
+        new("newKeys.placement", Kind.String, s => s.NewKeys.Placement.Stored(),
+            (s, v) => Placements.Parse(v) is { } placement ? s with { NewKeys = s.NewKeys with { Placement = placement } } : s,
+            v => Placements.Parse(v) is not null, Optional: true),
+        new("newKeys.counted", Kind.Boolean, s => Text(s.NewKeys.Counted),
+            (s, v) => v is "true" or "false" ? s with { NewKeys = s.NewKeys with { Counted = v == "true" } } : s,
+            v => v is "true" or "false", Optional: true),
         .. Enum.GetValues<AlertCase>().Select(alert => Style(Names.Of(alert))),
         Bool("groupAlwaysExpanded", s => s.GroupAlwaysExpanded, (s, v) => s with { GroupAlwaysExpanded = v }),
     ];

@@ -222,6 +222,8 @@ internal sealed record AccountImportBackup(int Version, AccountImportBackup.Adde
             "thresholds.critical" => "Critical threshold",
             "menuBarShowSpend" => "Show extra usage spent",
             "look.numberFollows" => "Account the number follows",
+            "newKeys.placement" => "Where new API keys show",
+            "newKeys.counted" => "New API keys in the Total",
             "alertStyles.warning" => "Warning pop-up style",
             "alertStyles.critical" => "Critical pop-up style",
             _ => Words(field.Name),
@@ -244,6 +246,13 @@ internal sealed record AccountImportBackup(int Version, AccountImportBackup.Adde
                     NumberFollow.Worst => "Worst account",
                     NumberFollow.Local => "Local Claude account",
                     _ => "A chosen account",
+                },
+                "newKeys.placement" => Placements.Parse(value) switch
+                {
+                    Placement.Hidden => "Nowhere",
+                    Placement.Popover => "The open and the collapsed list",
+                    Placement.MenuBar => "Everywhere",
+                    _ => "The open list",
                 },
                 _ when field.Group == "alertStyles" && !AccountFileSetting.PortableStyle(value) => "Default",
                 _ => value switch { "true" => "On", "false" => "Off", _ => value ?? "Default" },
