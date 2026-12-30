@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using PadinaDesign;
+using PadinaKit;
 using static PadinaDesign.PD;
 
 namespace AgentsMonitor.App;
@@ -24,23 +25,32 @@ internal static class WelcomeWindow
 
         shell.ClosePanel();
         shell.Kit.MakeWay();
-        var content = Content(new StartWithWindowsToggle(shell), shell.Support, () =>
+        var welcome = window = Create(new StartWithWindowsToggle(shell), shell.Kit.Usage,
+            shell.Support, () => shell.OpenSettings());
+        welcome.Closed += (_, _) => window = null;
+        welcome.Bring();
+    }
+
+    internal static PDWindow Create(FrameworkElement startup, UsageData usage, Action support, Action settings)
+    {
+        PDWindow welcome = null!;
+        var content = Content(startup, usage, support, () =>
         {
-            shell.OpenSettings();
-            window?.Close();
-        }, () => window?.Close());
-        var welcome = window = new PDWindow("Welcome", content, Width);
+            settings();
+            welcome.Close();
+        }, () => welcome.Close());
+        welcome = new PDWindow("Welcome", content, Width);
         welcome.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
             e.Handled = true;
             welcome.Close();
         };
-        welcome.Closed += (_, _) => window = null;
-        welcome.Bring();
+        welcome.Closed += (_, _) => usage.AwaitingWelcome = false;
+        return welcome;
     }
 
-    internal static FrameworkElement Content(FrameworkElement startup, Action support, Action settings, Action done)
+    internal static FrameworkElement Content(FrameworkElement startup, UsageData usage, Action support, Action settings, Action done)
     {
         var icon = new Image { Source = PDLook.AppIcon, Width = 56, Height = 56, VerticalAlignment = VerticalAlignment.Top }.Margin(0, 0, 12);
         return V(16,
@@ -55,6 +65,7 @@ internal static class WelcomeWindow
             Row("\uE897", "Icon missing?",
                 "New icons hide behind the ^ arrow at the corner of the taskbar. Drag the icon out, or go to Windows Settings › Personalization › Taskbar. While it runs, opening Agents Monitor again from the Start menu opens Settings."),
             new PDGroup("", startup),
+            UsageSettings.WelcomeGroup(usage, "Settings › General › Usage Data"),
             new PDGroup("", new PDLine("Free and open source",
                 "If Agents Monitor saves you time, a coffee on Ko-fi keeps the next one coming.",
                 new PDButton("Support on Ko-fi ☕", support, "Open ko-fi.com in the browser"))),

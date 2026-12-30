@@ -24,10 +24,10 @@ internal sealed class KitParts : IDisposable
     private bool begun;
     private DateTimeOffset? plannedCard;
 
-    public KitParts(Shell shell, bool preview)
+    public KitParts(Shell shell, bool preview, KitApp? fixtureApp = null)
     {
         this.shell = shell;
-        App = KitApp.From(typeof(KitParts).Assembly, "Agents Monitor", Slug, Repository, shell.Backend.Home.Data);
+        App = fixtureApp ?? KitApp.From(typeof(KitParts).Assembly, "Agents Monitor", Slug, Repository, shell.Backend.Home.Data);
         store = preview ? new KitStore(null) : KitStore.For(App);
         if (!preview) FileWindow.Start(store);
         var window = Dispatcher.CurrentDispatcher;
@@ -55,6 +55,7 @@ internal sealed class KitParts : IDisposable
     /// <param name="silent">Windows or an update in the background started the app: nothing opens.</param>
     public async Task Begin(UpdateOutcome? outcome, bool ranBefore, bool silent)
     {
+        Usage.AwaitingWelcome = !ranBefore;
         begun = true;
         if (store.Date(InstalledKey) is null) store.Set(InstalledKey, shell.Clock.GetUtcNow());
         // The setup's news first: a version that failed must not install itself again.

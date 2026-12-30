@@ -134,7 +134,7 @@ name. See the [porting notes](PORTING.md#other-than-on-the-mac).
   app and Windows versions, feature settings, counts such as launches and which related apps
   are installed. The report uses a random ID.
   It never includes account names, emails, topics, keys or how much you use. Turn off **Share anonymous
-  usage data** in **Settings → General** or use **Last report** there to see what was sent.
+  usage data** in Welcome or **Settings → General → Usage Data**, or use **Last report** in Settings to see what was sent.
   Builds with an update feed let you check for updates or change automatic update settings under
   **Updates**. A build from source with the commands above has both services off.
 

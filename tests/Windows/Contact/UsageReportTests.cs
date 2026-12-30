@@ -1,4 +1,7 @@
 using System.Text.Json;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
 using AgentsMonitor.App;
 using AgentsMonitor.Platform;
 using PadinaKit;
@@ -8,6 +11,58 @@ namespace AgentsMonitor.Tests;
 [Collection("Requests")]
 public sealed class UsageReportTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task UsageWaitsForWelcomeDismissalAndKeepsTheChoice(bool turnOff) => WpfHost.Run(async () =>
+    {
+        using var dirs = new TestDirs();
+        using var relay = new TokenServer();
+        relay.Answers.Enqueue((204, ""));
+        var home = dirs.Home();
+        var start = new DateTimeOffset(2026, 12, 20, 22, 30, 0, TimeSpan.Zero);
+        var log = new Log(home);
+        using var backend = new Backend(home, Endpoints.Test(home, relay.Address), new MemorySecrets(),
+            new Questions(), new TestClock(start), log);
+        var shell = new Shell(backend, log, preview: true);
+        using var preview = shell.Kit;
+        var app = preview.App with { FeedbackEndpoint = relay.Address, UpdateFeed = null };
+        using var kit = new KitParts(shell, preview: false, fixtureApp: app);
+        await kit.Begin(null, ranBefore: false, silent: true);
+        var due = start.AddDays(1);
+        var token = TestContext.Current.CancellationToken;
+        Assert.False(await kit.Usage.SendIfDueAsync(due, start, token));
+
+        var welcome = WelcomeWindow.Create(new Border(), kit.Usage, () => { }, () => { });
+        welcome.ShowActivated = false;
+        welcome.Show();
+        try
+        {
+            Assert.False(await kit.Usage.SendIfDueAsync(due, start, token));
+            Assert.Empty(relay.Requests);
+            Assert.True(kit.Usage.AwaitingWelcome);
+            var toggle = Assert.Single(Elements(welcome).OfType<CheckBox>(),
+                box => AutomationProperties.GetName(box) == "Share anonymous usage data");
+            Assert.True(toggle.IsChecked);
+            if (turnOff)
+            {
+                toggle.IsChecked = false;
+                Assert.False(kit.Usage.Enabled);
+            }
+            Assert.True(kit.Usage.AwaitingWelcome);
+        }
+        finally { welcome.Close(); }
+
+        Assert.False(kit.Usage.AwaitingWelcome);
+        var reopened = new UsageData(app, KitStore.For(app), 1, () => new(null, false, false));
+        Assert.Equal(!turnOff, reopened.Enabled);
+        Assert.Equal(!turnOff, await kit.Usage.SendIfDueAsync(due, start, token));
+        Assert.Equal(turnOff ? 0 : 1, relay.Requests.Count);
+    });
+
+    private static IEnumerable<DependencyObject> Elements(DependencyObject root) =>
+        LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().SelectMany(Elements).Prepend(root);
+
     [Fact]
     public Task KitSendsWindowsReportWithoutAccountTextOrItsOwnSlugInOtherApps() => OneThread.Run(async () =>
     {

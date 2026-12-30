@@ -17,8 +17,16 @@ public sealed class GuidePictures
 
     [Fact]
     public Task Welcome() => WpfHost.Run(() =>
+    {
+        var app = new KitApp
+        {
+            Name = "Agents Monitor", Slug = KitParts.Slug, Version = "1.26.0", DataFolder = "",
+            Repo = new(KitParts.Repository), FeedbackEndpoint = new("https://relay.invalid/"),
+        };
+        var usage = new UsageData(app, new KitStore(null), 1, () => new(null, false, false), KitApps.UninstallKeys);
         WpfHost.Save("welcome", () => WelcomeWindow.Content(new PDToggle("Start with Windows", false, _ => { }),
-            () => { }, () => { }, () => { }), WelcomeWindow.Width));
+            usage, () => { }, () => { }, () => { }), WelcomeWindow.Width);
+    });
 
     // The kit shows its view only in its own window.
     private static FrameworkElement View(IReadOnlyList<GuidePage> pages, string id)
