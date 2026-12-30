@@ -105,14 +105,14 @@ internal sealed class ApiKeysTable : DockPanel
         bulkBoxes = new[] { (Column.Show, "Show"), (Column.Counted, "In Total"), (Column.Collapsed, "Collapsed") }
             .Select(pair =>
             {
-                var box = new CheckBox { Content = Text(pair.Item2, PDFont.Body), IsThreeState = true };
-                box.Click += (_, _) =>
+                var box = new UserCheckBox { Content = Text(pair.Item2, PDFont.Body), IsThreeState = true };
+                box.Toggled += () =>
                 {
                     var rows = displayed.Select(r => r.Key).Where(k => CanChange(k, pair.Item1)).ToArray();
                     Change(rows, pair.Item1, !rows.All(k => IsOn(k, pair.Item1)));
                 };
                 bulk.Children.Add(box);
-                return (pair.Item1, box);
+                return (pair.Item1, (CheckBox)box);
             }).ToArray();
         empty.HorizontalAlignment = HorizontalAlignment.Center;
         empty.TextAlignment = TextAlignment.Center;

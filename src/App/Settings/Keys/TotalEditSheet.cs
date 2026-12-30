@@ -111,8 +111,7 @@ internal static class TotalEditSheet
             {
                 if (e.Key != Key.Space || member.IsKeyboardFocusWithin) return;
                 e.Handled = true;
-                member.IsChecked = member.IsChecked != true;
-                member.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                member.Toggle();
             };
             return item;
         }

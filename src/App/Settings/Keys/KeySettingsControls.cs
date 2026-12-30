@@ -18,10 +18,10 @@ internal static class KeySettingsControls
         return box;
     }
 
-    public static CheckBox Check(string name, bool value, Action<bool> changed, UIElement? content = null)
+    public static UserCheckBox Check(string name, bool value, Action<bool> changed, UIElement? content = null)
     {
-        var box = new CheckBox { Content = content, IsChecked = value }.Named(name);
-        box.Click += (_, _) => changed(box.IsChecked == true);
+        var box = new UserCheckBox { Content = content, IsChecked = value }.Named(name);
+        box.Toggled += () => changed(box.IsChecked == true);
         return box;
     }
 
@@ -218,5 +218,19 @@ internal sealed class KeyPassword
             .Color(Control.ForegroundProperty, PDColor.Accent).Color(Control.BackgroundProperty, PDColor.Track).Named("Checking");
         AutomationProperties.SetLiveSetting(bar, AutomationLiveSetting.Polite);
         return bar;
+    }
+}
+
+/// <summary>Reports every toggle of the user: mouse, keyboard and UI Automation, which raises no Click. Setting IsChecked in code reports nothing.</summary>
+internal sealed class UserCheckBox : CheckBox
+{
+    public UserCheckBox() => SetResourceReference(StyleProperty, typeof(CheckBox));
+    public event Action? Toggled;
+    public void Toggle() => OnToggle();
+
+    protected override void OnToggle()
+    {
+        base.OnToggle();
+        Toggled?.Invoke();
     }
 }

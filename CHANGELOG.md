@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Welcome keeps **Done** and **Open Settings** in view on low screens, such as 1920x1080 at 125 %.
+- Check boxes on the key pages save when a screen reader or another automation tool toggles them.
+
 ## [1.25.7] - 2026-12-30
 
 The first public version, a beta. Agents Monitor shows the usage limits of your coding agents and what your API keys spend, by the clock on Windows, and warns you before you hit a limit. It works with the account list of Agents Monitor for the Mac.

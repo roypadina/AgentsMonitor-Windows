@@ -40,6 +40,13 @@ internal static class WelcomeWindow
             welcome.Close();
         }, () => welcome.Close());
         welcome = new PDWindow("Welcome", content, Width);
+        // The window scrolls as a whole when the screen is too low: the part above the buttons gives up that height instead.
+        var outer = (ScrollViewer)welcome.Content;
+        var body = ((DockPanel)content).Children.OfType<ScrollViewer>().Single();
+        outer.ScrollChanged += (_, _) =>
+        {
+            if (outer.ScrollableHeight > 0.5) body.MaxHeight = Math.Max(0, body.ActualHeight - outer.ScrollableHeight);
+        };
         welcome.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
@@ -53,7 +60,7 @@ internal static class WelcomeWindow
     internal static FrameworkElement Content(FrameworkElement startup, UsageData usage, Action support, Action settings, Action done)
     {
         var icon = new Image { Source = PDLook.AppIcon, Width = 56, Height = 56, VerticalAlignment = VerticalAlignment.Top }.Margin(0, 0, 12);
-        return V(16,
+        var rows = V(16,
             Fill(V(4, Said("Welcome to Agents Monitor", PDFont.Sentence, wrap: true),
                 Detail("Claude Code and Codex stop mid-task when a session or weekly limit runs out. Agents Monitor shows how much of each limit your accounts have used and warns you before that happens.")), left: icon),
             Row("\uE737", "Agents Monitor lives in the tray.",
@@ -68,10 +75,22 @@ internal static class WelcomeWindow
             UsageSettings.WelcomeGroup(usage, "Settings › General › Usage Data"),
             new PDGroup("", new PDLine("Free and open source",
                 "If Agents Monitor saves you time, a coffee on Ko-fi keeps the next one coming.",
-                new PDButton("Support on Ko-fi ☕", support, "Open ko-fi.com in the browser"))),
-            Fill(new Border(), left: new PDButton("Open Settings", settings, "Accounts, alerts and the look"),
-                right: new PDButton("Done", done, "Close (Enter)", PDButtonKind.Filled).Default()))
-            .Margin(24, 24, 24, 24);
+                new PDButton("Support on Ko-fi ☕", support, "Open ko-fi.com in the browser"))))
+            .Margin(24, 24, 24, 16);
+        var buttons = Fill(new Border(), left: new PDButton("Open Settings", settings, "Accounts, alerts and the look"),
+            right: new PDButton("Done", done, "Close (Enter)", PDButtonKind.Filled).Default()).Margin(24, 0, 24, 24);
+        var body = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        // The buttons are docked first, so the keyboard's order has to be said.
+        foreach (var (part, order) in new (FrameworkElement, int)[] { (body, 0), (buttons, 1) })
+        {
+            KeyboardNavigation.SetTabNavigation(part, KeyboardNavigationMode.Local);
+            KeyboardNavigation.SetTabIndex(part, order);
+        }
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        var sheet = new DockPanel();
+        sheet.Children.Add(buttons);
+        sheet.Children.Add(body);
+        return sheet;
     }
 
     private static FrameworkElement Row(string glyph, string title, string detail)
