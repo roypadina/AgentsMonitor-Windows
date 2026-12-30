@@ -20,3 +20,10 @@ pin `external/AgentsMonitor` has passed one. States: `to do`, `done` and the com
 | A long account name leaves the reset times whole | `c93d58d` | 2026-12-30 | done `9479af4` |
 | The command `agents-monitor` for the terminal, scripts and coding agents, with the same words, JSON and exit codes | `51f057b`, `c6d0ded`, `09bdbf2`, `1965aee` | 2026-12-30 | done `452f024` |
 | The first-run window includes the switch for sharing anonymous usage data | `891ea1d` | 2026-12-30 | done `b264107` |
+| Open editors keep what a command changed meanwhile, and a usage check no longer refuses a command in progress | `7e46546`, `274f65f`, `5d3d882` | 2026-12-30 | done `dbf8c2f` |
+| A check interval imported by a command takes effect at once | `1eebc88` | 2026-12-30 | not for Windows: it does so already |
+| Accounts added by a command import are checked at once | `5d3d882` | 2026-12-30 | done `b7e39af` |
+| Settings, Accounts: Export and Import on a row of their own | `90e50e4` | 2026-12-30 | not for Windows: the buttons are laid out differently there |
+| The anonymous usage data also says how new keys start and whether commands may change protected settings | `aae7425` | 2026-12-30 | to do |
+| Tests of the test round | `f8ddbea`, `74acdba`, `bff6df0` | 2026-12-30 | not for Windows: tests of the Mac app's own code |
+| Version number, release texts and the README of 1.26.0 | `aae7425`, `86e3070` | 2026-12-30 | not for Windows: the Mac app's own |
