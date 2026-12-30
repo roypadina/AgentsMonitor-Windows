@@ -19,7 +19,7 @@ internal sealed partial class CommandEdit
             var id = makeId();
             Unique(State.Totals, id, "total");
             var keys = Arr(members ?? [], member => member);
-            State.Totals.Add(Obj(("id", Json.Id(id)), ("name", name), ("members", keys), ("showsWhenCollapsed", collapsed ?? true)));
+            State.Totals.Add((JsonNode)Obj(("id", Json.Id(id)), ("name", name), ("members", keys), ("showsWhenCollapsed", collapsed ?? true)));
             Record("totals." + Json.Id(id), null, Obj(("name", PrivateName(name)), ("keys", keys), ("whenCollapsed", collapsed ?? true)));
             return;
         }
@@ -53,7 +53,7 @@ internal sealed partial class CommandEdit
         {
             var added = Configure(new SpendRule { Id = makeId() }, args);
             Unique(State.Rules, added.Id, "rule");
-            State.Rules.Add(added.Write());
+            State.Rules.Add((JsonNode)added.Write());
             Record("rules." + Json.Id(added.Id), null, CommandReaders.RuleObject(added), Protection.Yes);
             return;
         }

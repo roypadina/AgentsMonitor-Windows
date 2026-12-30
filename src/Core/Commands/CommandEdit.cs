@@ -130,7 +130,7 @@ internal sealed partial class CommandEdit(CommandState before)
         var id = makeId();
         Unique(State.Accounts, id, "account");
         var profile = Profile(added with { Id = id, Name = explicitName ?? added.Name }, home, email);
-        State.Accounts.Add(profile);
+        State.Accounts.Add((JsonNode)profile);
         Additions.Add(id, path);
         Record("accounts." + Json.Id(id), null, Obj(("name", PrivateAccount(profile)), ("folder", profile["folder"]), ("provider", ProviderName(provider.Stored()))));
     }

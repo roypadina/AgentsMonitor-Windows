@@ -209,7 +209,7 @@ internal sealed partial class CommandReaders(CommandState state, CommandArgument
             if (NeedsUser(account))
             {
                 string? next = Action(account);
-                user.Add(Obj(("id", id), ("name", name), ("state", account["state"]), ("action", next)));
+                user.Add((JsonNode)Obj(("id", id), ("name", name), ("state", account["state"]), ("action", next)));
                 text.Lines.Add($"{name}: {next ?? "Open Settings › Accounts."}");
             }
             var current = S(account, "state") == "ok" ? account["numbers"] : null;
@@ -224,7 +224,7 @@ internal sealed partial class CommandReaders(CommandState state, CommandArgument
                 level = used >= critical || level == "critical" ? "critical" : "warning";
                 bool isSpend = S(limit, "rawKind") == "spend";
                 string label = isSpend ? "Extra usage" : Label(limit);
-                limits.Add(Obj(("id", id), ("name", name), ("kind", limit["kind"]), ("label", label), ("level", level),
+                limits.Add((JsonNode)Obj(("id", id), ("name", name), ("kind", limit["kind"]), ("label", label), ("level", level),
                     ("usedPercent", used), ("untrusted", UntrustedLimit(limit))));
                 text.Lines.Add($"{name}: {label} at {used}% ({level}).");
                 text.Outside(S(limit, "model"));

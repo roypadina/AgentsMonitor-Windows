@@ -30,7 +30,7 @@ public sealed class CommandEngine(string? version = null, Func<Guid>? makeId = n
     private static CommandRoute Route(CommandArguments args, string? version)
     {
         if (args.Verb == "version") return new(new($"agents-monitor {version ?? "(development build)"}\n"));
-        if (args.Help) return new(new(args.HelpText + "\n"));
+        if (args.Help) return new(new(args.HelpText.ReplaceLineEndings("\n") + "\n"));
         CommandFileArgument? file = args.Action switch
         {
             "import" => new(CommandFileMode.Import, args.FileIndex),
