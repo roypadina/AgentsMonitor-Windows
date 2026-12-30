@@ -7,7 +7,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <InvariantGlobalization>false</InvariantGlobalization>
     <!-- The first two numbers: what the Mac app of that version can do. The last one is free here. -->
-    <Version>1.25.1</Version>
+    <Version>1.25.5</Version>
     <Company>Roy Padina</Company>
     <Product>Agents Monitor</Product>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

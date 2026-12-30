@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.25.5] - 2026-12-30
+
+The first public version, a beta. Agents Monitor shows the usage limits of your coding agents and what your API keys spend, by the clock on Windows, and warns you before you hit a limit. It works with the account list of Agents Monitor for the Mac.
+
 ### Added
 
-- The Welcome includes the switch for sharing anonymous usage data.
-- The command `agents-monitor`, for the terminal, scripts and coding agents: which account has room (`agents-monitor room`), status, history, alerts, keys, totals and spend rules, and changes to accounts and settings, with `--json`. The installed app puts it on your `PATH`. Alerts, sending and removals are protected until you allow commands to change them. Sign-ins and keys stay in the app, and no command shows them.
-- Export and import the account list between Windows and Mac, with a preview, optional settings and undo.
-- First version of Agents Monitor for Windows, a tray app that tracks coding-agent limits and API spend and sends alerts.
-- A per-user Windows installer and in-app updates with automatic update settings.
-- A Welcome Guide for first launch and an Agents Monitor Guide in Settings.
-- In-app bug reports without a GitHub account. A report you typed and did not send is back after a quit, an update or a crash.
-- Anonymous usage data with a switch in Settings and a view of the last report.
+- The tray icon shows how much is used. Its panel has a card per account with limits, reset times, pace and history.
+- Accounts of Claude Code, Codex and Gemini, several of each. OpenRouter and Anthropic keys with their spend, and totals over the keys you choose.
+- Alerts for limits and spend: Windows notifications, pop-ups with sound, or ntfy on your phone.
+- The command `agents-monitor`, for the terminal, scripts and coding agents, with `--json`. Changes that matter are protected until you allow them, and no command shows a sign-in or a key.
+- Export and import of the account list between Windows and Mac, with a preview and undo.
+- A Welcome, a guide, bug reports without a GitHub account, and anonymous usage data that you can look at and turn off, from the Welcome on.
+- A setup for one user without administrator rights, and signed updates. A new version that does not start is replaced by the one before.
