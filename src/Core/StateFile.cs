@@ -166,6 +166,12 @@ internal sealed class StateFile(AppHome home)
 
     private string ReadableImportBackup => pendingImportCommitted ? pendingImportBackup : home.AccountImportBackup;
 
+    internal AccountImportBackup? TryReadAccountImport()
+    {
+        try { return ReadAccountImport(); }
+        catch (AccountFileException) { return null; }
+    }
+
     internal AccountImportBackup ReadAccountImport()
     {
         try

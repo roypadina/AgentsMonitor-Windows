@@ -210,6 +210,29 @@ public sealed class ShellFrameTests
     });
 
     [Fact]
+    public Task UndoImportIsThereOnlyWhileSomethingIsLeftToUndo() => WpfHost.Run(async () =>
+    {
+        using var scene = Scenes.Load();
+        var store = scene.Store;
+        store.Loaded = true;
+        var sound = store.Settings.SoundEnabled;
+        var file = AccountFile.Read(System.Text.Encoding.UTF8.GetBytes(
+            AccountFile.Export([], store.Settings with { SoundEnabled = !sound }, Path.GetTempPath()).Text));
+        var row = new AccountFileSheets(store, scene.Shell).Actions();
+        using var shown = Hidden(row);
+        var undo = LiveFocus.Descendants(row).OfType<PDButton>().Last();
+        await WpfHost.Settle();
+        Assert.Equal(Visibility.Collapsed, undo.Visibility);
+        await store.ApplyAccountImport(await store.PlanAccountImport(file, takeSettings: true));
+        await WpfHost.Settle();
+        Assert.Equal(Visibility.Visible, undo.Visibility);
+        await store.UndoAccountImport();
+        await WpfHost.Settle();
+        Assert.Equal(sound, store.Settings.SoundEnabled);
+        Assert.Equal(Visibility.Collapsed, undo.Visibility);
+    });
+
+    [Fact]
     public Task LiveFollowsWhatIsOpenInThePanel() => WpfHost.Run(async () =>
     {
         using var scene = Scenes.Load();

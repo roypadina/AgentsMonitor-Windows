@@ -278,6 +278,12 @@ internal sealed record AccountImportBackup(int Version, AccountImportBackup.Adde
             fields.Length == Settings.Length && fields.All(pair => pair.Field.Get(settings) == pair.Edit.New);
     }
 
+    /// <summary>Something of the import is still here to take back.</summary>
+    internal bool IsLeft(Seq<Account> accounts, Settings settings) =>
+        accounts.Any(account => AddedAccounts.Any(added => added.SameLogin(account)) ||
+            Accounts.FirstOrDefault(edit => edit.Id == Json.Id(account.Id)) is { } edit && edit.Undo(account) != account) ||
+        KnownSettings(Settings).Any(pair => pair.Field.Get(settings) == pair.Edit.New);
+
     internal byte[] Encode() => JsonSerializer.SerializeToUtf8Bytes(this, Format);
 
     internal static AccountImportBackup Read(byte[] bytes)
@@ -303,7 +309,10 @@ public sealed partial class AppStore
     private bool accountImportInProgress;
     private TaskCompletionSource? accountImportWrite;
 
-    public bool CanUndoAccountImport { get; private set; }
+    private bool hasImportBackup;
+    /// <summary>null: it can't be read. It is offered then, and the undo says what is wrong with it.</summary>
+    private AccountImportBackup? importBackup;
+    public bool CanUndoAccountImport => hasImportBackup && importBackup?.IsLeft(Accounts, Settings) != false;
 
     public Task<AccountFile.Exported> ExportAccountList()
     {
@@ -373,7 +382,7 @@ public sealed partial class AppStore
             try { backup = await files.LoadOnWorker(files.ReadAccountImport); }
             catch (AccountFileException error) when (error.Error == AccountFileError.NoUndo)
             {
-                CanUndoAccountImport = false;
+                hasImportBackup = false;
                 NotifyChanged();
                 throw;
             }
@@ -512,7 +521,7 @@ public sealed partial class AppStore
             bool restartPolling = Settings.PollSeconds != mergedSettings.PollSeconds && pollTimer is not null;
             if (restartPolling) StopPolling();
             SetSettings(mergedSettings, restartPolling: false);
-            CanUndoAccountImport = backup is not null;
+            (hasImportBackup, importBackup) = (backup is not null, backup is null ? null : AccountImportBackup.Read(backup));
             NotifyChanged();
             saveMerged = !merged.Equals(list) || !SameSettings(next, mergedSettings);
             return (merged, restartPolling);

@@ -94,6 +94,40 @@ public sealed class AccountImportTests
     });
 
     [Fact]
+    public Task UndoIsOfferedOnlyWhileSomethingIsLeft() => OneThread.Run(async () =>
+    {
+        using var dirs = new TestDirs();
+        var home = dirs.Home();
+        var rig = new StoreRig(home);
+        var store = rig.NewStore();
+        await store.Start();
+        store.StopPolling();
+        var plan = await store.PlanAccountImport(FileOf(home, [Own("Sample")], new Settings { SoundEnabled = false }), takeSettings: true);
+        await store.ApplyAccountImport(plan);
+        var backup = File.ReadAllBytes(home.AccountImportBackup);
+        Assert.True(store.CanUndoAccountImport);
+        await store.SetAccounts([], []);
+        Assert.True(store.CanUndoAccountImport);  // the sound
+        store.Settings = store.Settings with { SoundEnabled = true };
+        Assert.False(store.CanUndoAccountImport);
+        store.Settings = store.Settings with { SoundEnabled = false };
+        await store.UndoAccountImport();
+        Assert.False(store.CanUndoAccountImport);
+        await store.Stop();
+
+        // The file could not be deleted: still nothing to undo after a restart.
+        File.WriteAllBytes(home.AccountImportBackup, backup);
+        var restarted = rig.NewStore();
+        try
+        {
+            await restarted.Start();
+            restarted.StopPolling();
+            Assert.False(restarted.CanUndoAccountImport);
+        }
+        finally { await restarted.Stop(); }
+    });
+
+    [Fact]
     public Task AStalePreviewOrFailedBackupLeavesTheStoreAlone() => OneThread.Run(async () =>
     {
         using var dirs = new TestDirs();
@@ -330,7 +364,7 @@ public sealed class AccountImportTests
             Assert.Empty((await import).NeedsSignIn);
             Assert.Equal(local, Assert.Single(store.Accounts));
             Assert.Equal(local, Assert.Single(new StateFile(home).Load().Accounts!));
-            Assert.Empty((await store.UndoAccountImport()).Removed);
+            Assert.False(store.CanUndoAccountImport);  // nothing of this import is in the list
             Assert.Equal(local, Assert.Single(store.Accounts));
         }
         finally { await store.Stop(); }

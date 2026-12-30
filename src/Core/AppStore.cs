@@ -167,7 +167,7 @@ public sealed partial class AppStore : IAccountList
                 return (a.Id, Snapshot: shared is { SomeoneElse: true } ? null : LastKnownSnapshot(history.GetValueOrDefault(a.Id)?.LastOrDefault(), now, shared?.Last));
             }).ToArray();
             return (Saved: saved, Accounts: accounts, Scanned: scanned, History: history, OpenRouter: openRouter,
-                Alerts: files.LoadAlerts(), Last: last, CanUndoImport: files.RecoverAccountImport(saved));
+                Alerts: files.LoadAlerts(), Last: last, CanUndoImport: files.RecoverAccountImport(saved), ImportBackup: files.TryReadAccountImport());
         });
         if (stopping) return;
 
@@ -191,7 +191,7 @@ public sealed partial class AppStore : IAccountList
             if (last is not null) lastSnapshot[id] = last;
 
         Loaded = true;
-        CanUndoAccountImport = loaded.CanUndoImport;
+        (hasImportBackup, importBackup) = (loaded.CanUndoImport, loaded.ImportBackup);
         NotifyChanged();
     }
 
