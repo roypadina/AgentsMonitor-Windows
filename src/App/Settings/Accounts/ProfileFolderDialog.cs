@@ -17,7 +17,7 @@ internal static class ProfileFolderDialog
             var iid = typeof(IShellItem).GUID;
             if (SHCreateItemFromParsingName(start, 0, in iid, out var folder) >= 0)
             {
-                try { dialog.SetDefaultFolder(folder); }
+                try { dialog.SetFolder(folder); }
                 finally { Marshal.ReleaseComObject(folder); }
             }
             dialog.SetOkButtonLabel("Choose");

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using PadinaDesign;
+using PadinaKit;
 using static PadinaDesign.PD;
 using static AgentsMonitor.App.BasicSettings;
 
@@ -67,7 +68,7 @@ internal sealed class AccountFileSheets(AppStore store, Shell shell)
             ExportSheet(exported, close, () => { accepted = true; close(); }));
         if (!accepted || shell.IsEnding) return;
         var dialog = new SaveFileDialog { Title = "Save Account File", FileName = AccountFile.Filename, Filter = Filter, DefaultExt = ".json" };
-        if (!ShowDialog(dialog, owner)) return;
+        if (!FileWindow.Show(dialog, owner)) return;
         var path = dialog.FileName;
         await Task.Run(() => exported.Write(path));
     }
@@ -75,7 +76,7 @@ internal sealed class AccountFileSheets(AppStore store, Shell shell)
     private async Task Import(Window? owner)
     {
         var dialog = new OpenFileDialog { Title = ImportTitle, Filter = Filter, CheckFileExists = true };
-        if (!ShowDialog(dialog, owner)) return;
+        if (!FileWindow.Show(dialog, owner)) return;
         var path = dialog.FileName;
         var file = await Task.Run(() => AccountFile.Read(path));
         var plan = await store.PlanAccountImport(file);
@@ -91,9 +92,6 @@ internal sealed class AccountFileSheets(AppStore store, Shell shell)
             ResultSheet(result, close, () => { undo = true; close(); }, settingsImported: accepted.Changes.Count > 0));
         if (undo && !shell.IsEnding) await Undo(owner);
     }
-
-    private static bool ShowDialog(FileDialog dialog, Window? owner) =>
-        (owner is null ? dialog.ShowDialog() : dialog.ShowDialog(owner)) == true;
 
     private async Task ConfirmUndo(Window? owner)
     {

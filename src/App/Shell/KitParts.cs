@@ -29,6 +29,7 @@ internal sealed class KitParts : IDisposable
         this.shell = shell;
         App = KitApp.From(typeof(KitParts).Assembly, "Agents Monitor", Slug, Repository, shell.Backend.Home.Data);
         store = preview ? new KitStore(null) : KitStore.For(App);
+        if (!preview) FileWindow.Start(store);
         var window = Dispatcher.CurrentDispatcher;
         Updater = new(App, store, new(() => shell.Backend.BusyWith ?? Cards?.Report.BusyWith, shell.Backend.Settle, shell.Quit,
             action => window.BeginInvoke(action), Unused));
