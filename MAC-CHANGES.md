@@ -17,3 +17,4 @@ pin `external/AgentsMonitor` has passed one. States: `to do`, `done` and the com
 | The name column of the cards takes the room the bars can spare, a longer name is cut in the middle; the tray text starts with the app's name as the Mac's spoken label | `2305556` | 2026-12-30 | done `c26b55a` |
 | Settings, API Keys: how new keys start (show, in Total, collapsed, menu bar), "1 new key, hidden", in the account file too | `35c9770` | 2026-12-30 | done `eb22ba6` |
 | Undo Import is offered only while something of the import is left to undo | `674b7c0` | 2026-12-30 | done `769538d` |
+| A long account name leaves the reset times whole | `c93d58d` | 2026-12-30 | done `9479af4` |
