@@ -66,7 +66,7 @@ public sealed class MenuBarTextTests
     public void TestTheNameColumnTakesOnlyTheRoomTheBarsCanSpare()
     {
         var look = new Look();
-        Assert.Equal([120, 131, 174], new[] { 60, 130.2, 400 }.Select(look.NameColumn));
+        Assert.Equal([120, 131, 138], new[] { 60, 130.2, 400 }.Select(look.NameColumn));
         Assert.Equal(120, (look with { PopoverWidth = 420 }).NameColumn(400));
         Assert.Equal(120, (look with { PopoverWidth = 560, ResetPlacement = ResetPlacement.Inline }).NameColumn(400));
     }

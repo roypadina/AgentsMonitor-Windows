@@ -212,9 +212,9 @@ public sealed record Look
         };
     }
     /// <summary>The name column of the cards: <see cref="NameWidth"/>, and more when the longest name (<paramref name="widest"/>, with its icons)
-    /// needs it and the three bars keep 84 each. Reset times beside the bars leave nothing over.</summary>
+    /// needs it and the three bars keep 96 each, enough for "Thu 9:44 PM". Reset times beside the bars leave nothing over.</summary>
     public int NameColumn(double widest) => ResetPlacement == ResetPlacement.Inline ? NameWidth
-        : Math.Max(NameWidth, Math.Min((int)Math.Ceiling(widest), PopoverWidth - 326));
+        : Math.Max(NameWidth, Math.Min((int)Math.Ceiling(widest), PopoverWidth - 362));
 
     /// <summary>0 calm, 1 warn, 2 blocked, by the display thresholds (server warnings count as warn).</summary>
     public int Level(int percent, Severity severity = Severity.Normal) => percent >= BlockedAt ? 2 : percent >= WarnFrom || severity >= Severity.Warning ? 1 : 0;
