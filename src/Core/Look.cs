@@ -211,6 +211,11 @@ public sealed record Look
             NumberGlyph = Bool("numberGlyph") ?? d.NumberGlyph,
         };
     }
+    /// <summary>The name column of the cards: <see cref="NameWidth"/>, and more when the longest name (<paramref name="widest"/>, with its icons)
+    /// needs it and the three bars keep 84 each. Reset times beside the bars leave nothing over.</summary>
+    public int NameColumn(double widest) => ResetPlacement == ResetPlacement.Inline ? NameWidth
+        : Math.Max(NameWidth, Math.Min((int)Math.Ceiling(widest), PopoverWidth - 326));
+
     /// <summary>0 calm, 1 warn, 2 blocked, by the display thresholds (server warnings count as warn).</summary>
     public int Level(int percent, Severity severity = Severity.Normal) => percent >= BlockedAt ? 2 : percent >= WarnFrom || severity >= Severity.Warning ? 1 : 0;
 }

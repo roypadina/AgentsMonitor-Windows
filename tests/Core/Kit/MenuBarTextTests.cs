@@ -44,6 +44,34 @@ public sealed class MenuBarTextTests
         TrayModel.MenuBarModel(store.Accounts, store.States, store.Settings, KitTestData.At);
 
     [Fact]
+    public Task TestTheTipStartsWithTheAppsNameAndKeepsTheEndOfALongName() =>
+        WithStore(["sample-claude-for-the-first-team-1", "sample-claude-for-the-first-team-2"], [[37, 85, 100], [10, 28, 12]], store =>
+        {
+            var look = store.Settings.Look;
+            Assert.Equal("Agents Monitor\n28% · sample-clau…first-team-2 has the most room\n1 nearly full, 1 with room",
+                TrayModel.Tip(Tray(store), look, store.States.Values));
+            Assert.Equal("Agents Monitor", TrayModel.Tip(new TrayModel(), look, []));
+        });
+
+    [Fact]
+    public void TestALongNameIsCutInTheMiddle()
+    {
+        Assert.Equal("sample-1", Words.CutMiddle("sample-1", cut => cut.Length <= 8));
+        Assert.Equal("sam…e-11", Words.CutMiddle("sample-name-11", cut => cut.Length <= 8));
+        Assert.Equal("a…👩‍💻", Words.CutMiddle("abcdef👩‍💻", cut => cut.Length <= 7));
+        Assert.Equal("…", Words.CutMiddle("sample", _ => false));
+    }
+
+    [Fact]
+    public void TestTheNameColumnTakesOnlyTheRoomTheBarsCanSpare()
+    {
+        var look = new Look();
+        Assert.Equal([120, 131, 174], new[] { 60, 130.2, 400 }.Select(look.NameColumn));
+        Assert.Equal(120, (look with { PopoverWidth = 420 }).NameColumn(400));
+        Assert.Equal(120, (look with { PopoverWidth = 560, ResetPlacement = ResetPlacement.Inline }).NameColumn(400));
+    }
+
+    [Fact]
     public Task TestDefaultNumberFollowsTheAccountWithTheMostRoom() =>
         WithStore(TwoNames, [[37, 85, 100], [10, 28, 12]], store =>
         {

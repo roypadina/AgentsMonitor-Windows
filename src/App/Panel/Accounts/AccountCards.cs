@@ -16,7 +16,8 @@ internal static class AccountCards
             () => (Words.Ordered(accounts(), store.States, store.Settings.Look).Select(a => a.Id).ToSeq(), store.Settings.Look),
             s =>
             {
-                var cards = s.Ids.Select(id => new AccountCard(store, shell, state, id, s.Look)).ToArray();
+                int NameWidth() => s.Look.NameColumn(accounts().Select(a => AccountCard.IdentityWidth(a, s.Look)).DefaultIfEmpty().Max());
+                var cards = s.Ids.Select(id => new AccountCard(store, shell, state, id, s.Look, NameWidth)).ToArray();
                 for (var i = 0; i < cards.Length; i++)
                 {
                     var at = i;
@@ -33,6 +34,8 @@ internal static class AccountCards
     {
         private readonly Guid id;
         private readonly Look look;
+        /// <summary>The same for every card of a list, so that the bars line up.</summary>
+        private readonly Func<int> nameWidth;
         private readonly AppStore store;
         private readonly Shell shell;
         private readonly PanelState panel;
@@ -45,9 +48,9 @@ internal static class AccountCards
         public Func<int, bool>? Neighbor { get; set; }
         public bool FocusHeader() => toggle?.Focus() == true;
 
-        public AccountCard(AppStore store, Shell shell, PanelState panel, Guid id, Look look)
+        public AccountCard(AppStore store, Shell shell, PanelState panel, Guid id, Look look, Func<int> nameWidth)
         {
-            (this.store, this.shell, this.panel, this.id, this.look) = (store, shell, panel, id, look);
+            (this.store, this.shell, this.panel, this.id, this.look, this.nameWidth) = (store, shell, panel, id, look, nameWidth);
             CornerRadius = new CornerRadius(look.CardRadius);
             BorderThickness = new Thickness(1);
             Padding = new Thickness(0, look.CardPadding, 0, look.CardPadding);
@@ -72,12 +75,12 @@ internal static class AccountCards
                 () => State() is AccountState.Stale stale ? Words.LastKnownNumbers(stale.Snapshot, shell.Clock.GetUtcNow()) : "",
                 text => text.Length == 0 ? new Border() : AccountRows.Message(PDGlyph.Clock, PDColor.SecondaryInk, text)
                     .Margin(AccountRows.Inset, 4, AccountRows.Inset));
-            var oneLine = new Live<(string Text, Heat Heat)>(store, () =>
-                look.ResetPlacement == ResetPlacement.OneLine && State().Numbers is { } numbers
+            var oneLine = new Live<((string Text, Heat Heat) Line, int NameWidth)>(store, () =>
+                (look.ResetPlacement == ResetPlacement.OneLine && State().Numbers is { } numbers
                     ? Words.OneLine(numbers, look, shell.Clock.GetUtcNow()) ?? ("", Heat.Calm)
-                    : ("", Heat.Calm),
-                line => line.Text.Length == 0 ? new Border() : AccountRows.Caption(line.Text, line.Heat, look)
-                    .Margin(AccountRows.Inset + look.NameWidth + 8, 2, AccountRows.Inset));
+                    : ("", Heat.Calm), nameWidth()),
+                now => now.Line.Text.Length == 0 ? new Border() : AccountRows.Caption(now.Line.Text, now.Line.Heat, look)
+                    .Margin(AccountRows.Inset + now.NameWidth + 8, 2, AccountRows.Inset));
             var detail = new Live<bool>(store, Open, expanded =>
             {
                 UpdateChevron(animate: true);
@@ -115,7 +118,7 @@ internal static class AccountCards
         private AccountState State() => store.States.GetValueOrDefault(id) ?? new AccountState.Idle();
 
         private sealed record HeaderData(Account Account, CompactNote? Note, Seq<LimitInfo?> Slots, bool Dim,
-            bool SignIn, bool Colored, bool Logo, string? Coverage, string Spoken, Seq<string> Captions);
+            bool SignIn, bool Colored, bool Logo, string? Coverage, string Spoken, Seq<string> Captions, int NameWidth);
 
         private HeaderData ReadHeader()
         {
@@ -128,15 +131,29 @@ internal static class AccountCards
             var settings = store.Settings;
             return new(account, Words.CompactNote(account, state), slots, look.DimBlocked && snapshot?.BlockingPercent >= look.BlockedAt,
                 Words.OffersSignInAgain(account, state), settings.ProviderColors, look.ProviderLogo && settings.ProviderBadge != ProviderBadgeStyle.Hidden,
-                Words.Coverage(account, snapshot), Words.SpokenLabel(account, state, look, now), captions);
+                Words.Coverage(account, snapshot), Words.SpokenLabel(account, state, look, now), captions, nameWidth());
         }
+
+        private static readonly PDFont NameFont = PDFont.BodyStrong with { Size = 13 };
+
+        /// <summary>The room a name takes beside its icons, and their own.</summary>
+        private static double Icons(Account account, bool logo) => (logo ? 17 : 0) + (account.IsLocal ? 19 : 0);
+        private static double TextWidth(string name)
+        {
+            var text = Said(name, NameFont);
+            text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            return text.DesiredSize.Width;
+        }
+
+        public static double IdentityWidth(Account account, Look look) => TextWidth(account.Name) + Icons(account, look.ProviderLogo) + 1;
 
         private UIElement BuildHeader(HeaderData data)
         {
             var expanded = Open();
             var account = data.Account;
-            var name = Said(account.Name, PDFont.BodyStrong with { Size = 13 }).Tip(account.Name);
-            name.MaxWidth = Math.Max(20, look.NameWidth - (data.Logo ? 17 : 0) - (account.IsLocal ? 19 : 0));
+            var room = Math.Max(20, data.NameWidth - Icons(account, data.Logo));
+            var name = Said(Words.CutMiddle(account.Name, cut => TextWidth(cut) <= room), NameFont).Tip(account.Name).Named(account.Name);
+            name.MaxWidth = room;
             var mark = data.Logo ? ProviderBadge.Glyph(account.Provider, data.Colored).Margin(0, 0, 5) : null;
             var laptop = account.IsLocal ? Icon("\uE770", 12, PDColor.SecondaryInk).Margin(5).Named("Local account") : null;
             var title = H(0, mark, name, laptop);
@@ -153,7 +170,7 @@ internal static class AccountCards
                 Grid.SetRow(caption, 1);
                 identity.Children.Add(caption);
             }
-            identity.Width = look.NameWidth + 8;
+            identity.Width = data.NameWidth + 8;
 
             var signIn = data.SignIn ? new PDButton("Sign in again…", () => shell.SignInAgain(id),
                 "Sign in to this account in your browser", PDButtonKind.Tinted, small: true) : null;

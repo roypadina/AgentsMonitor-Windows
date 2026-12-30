@@ -33,12 +33,13 @@ public sealed class TrayModel
         return new() { Marks = marks, Number = visible ? followed.Percent : null, NumberAccount = visible ? followed.Account!.Name : null, Extras = extras };
     }
     public static TrayIcon Icon(TrayModel model, Look look) => new(model.Number, model.Marks.Select(m => new TrayIconMark(m.Id, look.Level(m.Percent), m.Percent)).ToArray());
+    /// <summary>What the icon says to the pointer and to a screen reader: the app's name, then a line for the number, the counts and the extras.</summary>
     public static string Tip(TrayModel model, Look look, IEnumerable<AccountState> trayStates)
     {
-        var lines = new List<string>();
+        var lines = new List<string> { "Agents Monitor" };
         if (model.Number is { } n) {
             var name = model.NumberAccount ?? "";
-            if (name.Length > 24) { var at = name.IndexOf('@'); if (at >= 0) name = name[..at]; if (name.Length > 24) name = name[..23] + "…"; }
+            if (name.Length > 24) { var at = name.IndexOf('@'); if (at >= 0) name = name[..at]; name = Words.CutMiddle(name, cut => cut.Length <= 24); }
             var suffix = look.NumberFollows switch { NumberFollow.MostRoom => " has the most room", NumberFollow.Worst => " is the fullest", _ => "" };
             lines.Add($"{n}% · {name}{suffix}");
         }
@@ -46,8 +47,8 @@ public sealed class TrayModel
         var counts = string.Join(", ", standing.Counts().Where(c => c.Count > 0).Select(c => $"{c.Count} {c.Words}"));
         if (counts.Length > 0) lines.Add(counts);
         if (model.Extras.Count > 0) lines.Add(string.Join(" · ", model.Extras));
-        while (lines.Count > 0 && string.Join("\n", lines).Length > 127) lines.RemoveAt(lines.Count - 1);
-        return lines.Count == 0 ? "Agents Monitor" : string.Join("\n", lines);
+        while (lines.Count > 1 && string.Join("\n", lines).Length > 127) lines.RemoveAt(lines.Count - 1);
+        return string.Join("\n", lines);
     }
     public static IReadOnlyDictionary<string, string> OpenRouterTags(IReadOnlyList<OpenRouterKeyConfig> keys)
     {

@@ -9,6 +9,21 @@ public enum GraphSpan { Day, Week, Month }
 
 public static class Words
 {
+    /// <summary>The text, or as much of its start and end as <paramref name="fits"/>: the end often tells two names apart.</summary>
+    public static string CutMiddle(string text, Func<string, bool> fits)
+    {
+        if (fits(text)) return text;
+        var letters = System.Globalization.StringInfo.ParseCombiningCharacters(text);
+        for (var kept = letters.Length - 1; kept > 0; kept--)
+        {
+            var start = kept / 2;
+            var from = letters.Length - (kept - start);
+            var cut = text[..letters[start]].TrimEnd() + "…" + text[letters[from]..].TrimStart();
+            if (fits(cut)) return cut;
+        }
+        return "…";
+    }
+
     public static string? Spoken(this Heat heat) => heat switch { Heat.Hot => "warning", Heat.Blocked => "limit reached", _ => null };
     public static Heat HeatFor(int percent, Look look, Severity severity = Severity.Normal) => (Heat)look.Level(percent, severity);
     public static string ShortCountdown(DateTimeOffset date, DateTimeOffset now)
