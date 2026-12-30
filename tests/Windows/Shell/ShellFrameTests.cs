@@ -222,14 +222,14 @@ public sealed class ShellFrameTests
         using var shown = Hidden(row);
         var undo = LiveFocus.Descendants(row).OfType<PDButton>().Last();
         await WpfHost.Settle();
-        Assert.Equal(Visibility.Collapsed, undo.Visibility);
+        Assert.Equal((Visibility.Collapsed, false), (undo.Visibility, undo.IsEnabled));
         await store.ApplyAccountImport(await store.PlanAccountImport(file, takeSettings: true));
         await WpfHost.Settle();
-        Assert.Equal(Visibility.Visible, undo.Visibility);
+        Assert.Equal((Visibility.Visible, true), (undo.Visibility, undo.IsEnabled));
         await store.UndoAccountImport();
         await WpfHost.Settle();
         Assert.Equal(sound, store.Settings.SoundEnabled);
-        Assert.Equal(Visibility.Collapsed, undo.Visibility);
+        Assert.Equal((Visibility.Collapsed, false), (undo.Visibility, undo.IsEnabled));
     });
 
     [Fact]

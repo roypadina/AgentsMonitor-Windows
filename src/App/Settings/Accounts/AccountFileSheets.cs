@@ -28,7 +28,8 @@ internal sealed class AccountFileSheets(AppStore store, Shell shell)
             buttons.Children.Add(button.Margin(0, 0, 8, 4));
         update = () =>
         {
-            (export.IsEnabled, import.IsEnabled, undo.IsEnabled) = (!busy, !busy, !busy);
+            // Off as well as away: UI Automation still finds and presses a collapsed button that is on.
+            (export.IsEnabled, import.IsEnabled, undo.IsEnabled) = (!busy, !busy, !busy && store.CanUndoAccountImport);
             undo.Visibility = store.CanUndoAccountImport ? Visibility.Visible : Visibility.Collapsed;
         };
         buttons.Loaded += (_, _) => { store.Changed -= update; store.Changed += update; update(); };
