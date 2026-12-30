@@ -19,4 +19,4 @@ pin `external/AgentsMonitor` has passed one. States: `to do`, `done` and the com
 | Undo Import is offered only while something of the import is left to undo | `674b7c0` | 2026-12-30 | done `769538d` |
 | A long account name leaves the reset times whole | `c93d58d` | 2026-12-30 | done `9479af4` |
 | The command `agents-monitor` for the terminal, scripts and coding agents, with the same words, JSON and exit codes | `51f057b`, `c6d0ded`, `09bdbf2`, `1965aee` | 2026-12-30 | done `452f024` |
-| The first-run window includes the switch for sharing anonymous usage data | – | 2026-12-30 | done `b264107` |
+| The first-run window includes the switch for sharing anonymous usage data | `891ea1d` | 2026-12-30 | done `b264107` |

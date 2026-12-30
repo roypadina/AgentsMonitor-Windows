@@ -7,13 +7,17 @@ Agents Monitor is a Windows tray app that shows coding-agent usage limits and AP
 
 ## Install
 
-Agents Monitor requires 64-bit Windows 11. The first release is being prepared.
-When it is available, get `AgentsMonitor-Setup.exe` from the [Releases page](https://github.com/roypadina/AgentsMonitor-Windows/releases)
-and run it. Setup installs for your Windows account under `%LOCALAPPDATA%\Programs\AgentsMonitor`.
+Agents Monitor requires 64-bit Windows 11. Download [**AgentsMonitor-Setup.exe**](https://github.com/roypadina/AgentsMonitor-Windows/releases/latest/download/AgentsMonitor-Setup.exe) and run it. What is new is in the [release notes](https://github.com/roypadina/AgentsMonitor-Windows/releases/latest).
+Setup installs for your Windows account under `%LOCALAPPDATA%\Programs\AgentsMonitor` and needs no administrator rights.
 Your settings, accounts and history are stored under `%LOCALAPPDATA%\AgentsMonitor`.
 
-The installer is unsigned for now. Windows may show “Windows protected your PC,”
-and Smart App Control may block it.
+This is a beta and the setup file is not signed yet. Windows may show “Windows protected your PC”. If you trust the
+download, choose **More info**, then **Run anyway**. Smart App Control can block the app completely. The SHA-256 of the
+file is in the release notes, and the source code is public. To check the download, run this in PowerShell and compare:
+
+```powershell
+(Get-FileHash "$HOME\Downloads\AgentsMonitor-Setup.exe").Hash.ToLower()
+```
 
 To remove the app, go to **Windows Settings → Apps → Installed apps → Agents Monitor → Uninstall**.
 The uninstaller asks whether to delete your settings and history too.
