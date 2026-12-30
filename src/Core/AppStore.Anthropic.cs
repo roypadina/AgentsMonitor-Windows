@@ -40,7 +40,8 @@ public sealed partial class AppStore
         try
         {
             var snapshot = await Task.Run(() => services.AnthropicSpend(key, stop), stop);
-            if (!stopping && anthropicVersion == version) SetAnthropicSpend(new AnthropicSpendState.Ok(snapshot));
+            if (!stopping && anthropicVersion == version && ApplyAnthropicSpend(snapshot))
+                _ = BestEffort(Save());
         }
         catch (OperationCanceledException) when (stopping) { }
         catch (Exception ex)
@@ -108,7 +109,7 @@ public sealed partial class AppStore
             try
             {
                 await WriteSecret(AgentsMonitor.AnthropicSpend.AdminSecret, key, message => new AnthropicSetupError(message));
-                SetAnthropicSpend(new AnthropicSpendState.Ok(snapshot));
+                ApplyAnthropicSpend(snapshot);
                 anthropicSpendFetchedAt = snapshot.FetchedAt;
                 await Save();
             }
@@ -133,6 +134,14 @@ public sealed partial class AppStore
             }
             finally { anthropicWritingKey = false; }
         });
+    }
+
+    internal bool ApplyAnthropicSpend(AnthropicSpendSnapshot snapshot)
+    {
+        var before = keyMemory;
+        (keyMemory, AnthropicKeyPrefs) = keyMemory.SettleAnthropic(snapshot.Keys.Select(key => key.Id), AnthropicKeyPrefs, Settings.NewKeys);
+        SetAnthropicSpend(new AnthropicSpendState.Ok(snapshot));
+        return keyMemory != before;
     }
 
     private void SetAnthropicSpend(AnthropicSpendState state)

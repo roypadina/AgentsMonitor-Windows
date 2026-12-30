@@ -19,7 +19,7 @@ internal static class KeySection
     internal sealed record Problem(string Text, bool Error = false, bool Retry = false);
     internal sealed record HeaderWords(string? Words, string? Detail = null, Problem? Problem = null);
     internal sealed record FooterWords(int More, string? Total = null, string? Spoken = null,
-        bool Waiting = false, string? Partial = null, string? Note = null, int Hidden = 0);
+        bool Waiting = false, string? Partial = null, string? Note = null, int Hidden = 0, string? NewHidden = null);
 
     public static UIElement WhenShown(AppStore store, Func<bool> shown, Func<int> gap, Func<Border> build) =>
         new Live<(bool Shown, int Gap)>(store, () => shown() ? (true, gap()) : (false, 0),
@@ -27,7 +27,7 @@ internal static class KeySection
 
     public static Border Build(AppStore store, PanelState state, PanelSection section,
         string title, string spokenItems, Func<HeaderWords> header, UIElement rows, Func<FooterWords> footer,
-        Action? openKeysSettings = null, UIElement? beforeRows = null)
+        Action? openKeysSettings = null, UIElement? beforeRows = null, KeyProvider? newKeysProvider = null)
     {
         bool Open() => state.OpenSections.Contains(section);
 
@@ -96,7 +96,19 @@ internal static class KeySection
                 return line.Margin(Inset, 0, Inset, 4);
             });
 
-        var foot = new Live<FooterWords>(store, footer, value =>
+        FooterWords CurrentFooter()
+        {
+            var value = footer();
+            if (newKeysProvider is not { } provider) return value;
+            var keys = store.NewHiddenKeys(provider);
+            return value with { Hidden = Math.Max(0, value.Hidden - keys.Count), NewHidden = KeyWords.NewHiddenWords(keys.Count, keys.Count(key => !key.Counted)) };
+        }
+
+        UIElement? SettingsLine(string? words) => words is not null && openKeysSettings is not null
+            ? Plain(Caption(words + " — see Settings"), words + " — see Settings", openKeysSettings, "Opens Settings")
+            : null;
+
+        var foot = new Live<FooterWords>(store, CurrentFooter, value =>
         {
             UIElement? more = value.More > 0
                 ? Plain(Text($"{value.More} more", PDFont.Small, PDColor.SecondaryInk),
@@ -121,14 +133,10 @@ internal static class KeySection
                 ? Fill(amount ?? new Border(), left: more).Margin(Inset, 0, Inset)
                 : null;
             if (summaryLine is not null) summaryLine.MinHeight = 24;
-            var hidden = value.Hidden > 0 && openKeysSettings is not null
-                ? Plain(Caption($"{KeyWords.KeyCount(value.Hidden, "hidden key")} — see Settings"),
-                    $"{KeyWords.KeyCount(value.Hidden, "hidden key")} — see Settings", openKeysSettings, "Opens Settings")
-                : null;
-
             return V(0, summaryLine,
                 !value.Waiting && value.Total is not null && value.Partial is { } partial ? Caption(partial) : null,
-                value.Note is { } note ? Caption(note) : null, hidden);
+                value.Note is { } note ? Caption(note) : null,
+                SettingsLine(value.NewHidden), SettingsLine(value.Hidden > 0 ? KeyWords.KeyCount(value.Hidden, "hidden key") : null));
         }, state);
 
         KeyboardNavigation.SetDirectionalNavigation(rows, KeyboardNavigationMode.Contained);
@@ -224,7 +232,7 @@ internal static class KeySection
     }
 
     private sealed record TotalRowData(SpendGroup Group, SpendTotal Total, string? Partial,
-        Seq<KeyLine> Breakdown, int Hidden, double HiddenMonth);
+        Seq<KeyLine> Breakdown, int Hidden, double HiddenMonth, int NotCounted);
 
     private static UIElement TotalRow(AppStore store, PanelState state, Guid? groupId)
     {
@@ -243,7 +251,7 @@ internal static class KeySection
             var stale = (store.OpenRouterState as OpenRouterState.Stale)?.Snapshot.FetchedAt;
             var anthropicStale = (store.AnthropicSpend as AnthropicSpendState.Failed)?.Last?.FetchedAt;
             if (stale is null || anthropicStale < stale) stale = anthropicStale;
-            return new(group, total, KeyWords.PartialWords(total, stale), breakdown, hidden, hiddenMonth);
+            return new(group, total, KeyWords.PartialWords(total, stale), breakdown, hidden, hiddenMonth, groupId is null ? lines.Count - group.Members.Count : 0);
         }
 
         return KeyDetails.Card(store, state, id, Data, (value, open, animate, radius) =>
@@ -295,6 +303,8 @@ internal static class KeySection
                 OpenRouter.FormatUsd(value.Breakdown.Skip(listed).Sum(line => line.Month ?? 0))));
         if (value.Hidden > 0)
             rows.Children.Add(Row(KeyWords.KeyCount(value.Hidden, "hidden key"), OpenRouter.FormatUsd(value.HiddenMonth)));
+        if (value.NotCounted > 0)
+            rows.Children.Add(KeyDetails.Note($"Without {KeyWords.KeyCount(value.NotCounted)} not set to count in the Total.").Margin(0, 2));
         foreach (var note in KeyWords.BreakdownNotes(value.Total)) rows.Children.Add(KeyDetails.Note(note).Margin(0, 2));
         return rows;
     }

@@ -30,7 +30,7 @@ internal static class GuidePages
             "In Settings › Accounts, choose Export… and copy the file to the other computer. There, choose Import from File… and review the changes. Sign in there as needed. Agents Monitor and AgentsSessionHopper use separate files.",
             "An import preview showing a new Claude account and an account that stays.", GuideSamples.AccountFilePreview),
         Page("api-spend", "Watch API spend too",
-            "Settings › OpenRouter tracks your OpenRouter keys and balance, with spend alerts; Settings › Anthropic API tracks your Console keys. Click a section header to expand it and a key for its graph. Settings › API Keys picks which keys show.",
+            "Settings › OpenRouter tracks your OpenRouter keys and balance, with spend alerts; Settings › Anthropic API your Console keys. Click a section or a key to open it. Settings › API Keys picks which keys show, also for new ones.",
             "OpenRouter balance and key spend, with the Anthropic API section collapsed to its total.", GuideSamples.ApiSpend),
         Page("menu", "Right-click for the rest",
             "Right-click the tray icon for Check for Updates, Settings, About Agents Monitor, Report a Bug, Request a Feature and the Agents Monitor Guide. The guide is also in Settings › General and in About.",

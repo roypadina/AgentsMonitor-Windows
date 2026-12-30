@@ -13,6 +13,7 @@ internal sealed class StateFile(AppHome home)
     private const string OpenRouterKeysKey = "AgentsMonitor.openRouterKeys";
     private const string SpendRulesKey = "AgentsMonitor.spendRules";
     private const string AnthropicKeyPrefsKey = "AgentsMonitor.anthropicKeyPrefs";
+    private const string KeyMemoryKey = "AgentsMonitor.keyMemory";
     private const string SpendGroupsKey = "AgentsMonitor.spendGroups";
     private const string AnthropicPeriodKey = "AgentsMonitor.anthropicPeriod";
     private const string ScannedProvidersKey = "AgentsMonitor.scannedProviders";
@@ -28,7 +29,10 @@ internal sealed class StateFile(AppHome home)
         Seq<SpendGroup> SpendGroups,
         AnthropicPeriod AnthropicPeriod,
         Seq<string> ScannedProviders,
-        JsonElement App);
+        JsonElement App)
+    {
+        internal KeyMemory KeyMemory { get; init; } = new();
+    }
 
     private readonly string statePath = home.File("state.json");
     private readonly string alertsPath = home.File("alerts.json");
@@ -66,6 +70,7 @@ internal sealed class StateFile(AppHome home)
         {
             prefs = SpendTotals.FromPins(pins).ToImmutableDictionary(StringComparer.Ordinal);
         }
+        var memory = Read(KeyMemoryKey, KeyMemory.Read) ?? new KeyMemory { OpenRouterListed = keys.Any(k => k.Source == KeySource.Managed) };
         var groups = Read(SpendGroupsKey, n => List(n, SpendGroup.Read)) ?? [];
         var period = Read(AnthropicPeriodKey, n => Json.Str(n) is "calendar" or "last30Days" ? Json.Str(n) : null);
         var scanned = Read(ScannedProvidersKey, n => List(n, Json.Str)) ?? [];
@@ -74,7 +79,7 @@ internal sealed class StateFile(AppHome home)
         if (unreadable) KeepCopy(bytes!);
         return new(accounts, settings, keys, rules, prefs ?? ImmutableDictionary<string, KeyPrefs>.Empty, groups,
             period == "calendar" ? AnthropicPeriod.Calendar : AnthropicPeriod.Last30Days,
-            scanned, app is null ? EmptyApp : JsonSerializer.SerializeToElement(app));
+            scanned, app is null ? EmptyApp : JsonSerializer.SerializeToElement(app)) { KeyMemory = memory };
     }
 
     /// <summary>What this version can't read, before it is written over. An earlier copy stays: it may hold accounts this one has not.</summary>
@@ -119,6 +124,7 @@ internal sealed class StateFile(AppHome home)
             [SpendRulesKey] = new JsonArray(values.SpendRules.Select(r => (JsonNode)r.Write()).ToArray()),
             [AnthropicKeyPrefsKey] = prefs,
             [SpendGroupsKey] = new JsonArray(values.SpendGroups.Select(g => (JsonNode)g.Write()).ToArray()),
+            [KeyMemoryKey] = values.KeyMemory.Write(),
             [AnthropicPeriodKey] = values.AnthropicPeriod == AnthropicPeriod.Calendar ? "calendar" : "last30Days",
             [ScannedProvidersKey] = new JsonArray(values.ScannedProviders.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray()),
             ["app"] = JsonNode.Parse(values.App.GetRawText()),

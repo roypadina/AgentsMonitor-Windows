@@ -178,6 +178,7 @@ public sealed partial class AppStore : IAccountList
         SpendRules = loaded.Saved.SpendRules;
         AnthropicKeyPrefs = loaded.Saved.AnthropicKeyPrefs;
         SpendGroups = loaded.Saved.SpendGroups;
+        keyMemory = loaded.Saved.KeyMemory;
         AnthropicPeriod = loaded.Saved.AnthropicPeriod;
         app = loaded.Saved.App;
         scannedProviders = loaded.Scanned;
@@ -304,7 +305,7 @@ public sealed partial class AppStore : IAccountList
     }
 
     private StateFile.Preferences Preferences(Seq<Account> accounts, Settings settings) =>
-        new(accounts, settings, OpenRouterKeys, SpendRules, AnthropicKeyPrefs, SpendGroups, AnthropicPeriod, scannedProviders, App);
+        new(accounts, settings, OpenRouterKeys, SpendRules, AnthropicKeyPrefs, SpendGroups, AnthropicPeriod, scannedProviders, App) { KeyMemory = keyMemory };
 
     private async Task SaveAfterAccountImport(Task importing)
     {

@@ -174,16 +174,19 @@ public sealed partial class AppStore
         if (!Settings.OpenRouter.ManagementKeyConfigured)
             fetch = fetch with { Listing = null, Balance = null, ManagementError = null };
 
-        var configs = MergedConfigs(OpenRouterKeys, fetch.Listing)
-            .Select(c => fetch.Pasted.TryGetValue(c.Id, out var fresh) ? c with { LastLabel = fresh.Label } : c).ToSeq();
-        if (!configs.Equals(OpenRouterKeys))
+        var before = keyMemory;
+        var configs = MergedConfigs(OpenRouterKeys, fetch.Listing);
+        if (fetch.Listing is not null) (keyMemory, configs) = keyMemory.SettleOpenRouter(configs, OpenRouterKeys, Settings.NewKeys);
+        configs = configs.Select(c => fetch.Pasted.TryGetValue(c.Id, out var fresh) ? c with { LastLabel = fresh.Label } : c).ToSeq();
+        bool configsChanged = !configs.Equals(OpenRouterKeys);
+        if (configsChanged)
         {
             bool keySetChanged = !configs.Select(c => c.Id).ToHashSet(StringComparer.Ordinal).SetEquals(OpenRouterKeys.Select(c => c.Id));
             OpenRouterKeys = configs;
             if (keySetChanged) DropActivity(OpenRouterActivity.Keys.Where(id => !HasManagedKey(id)));
             NotifyChanged();
-            _ = BestEffort(Save());
         }
+        if (configsChanged || keyMemory != before) _ = BestEffort(Save());
 
         var listed = FirstById(fetch.Listing ?? []);
         var previous = FirstById(lastOpenRouterSnapshot?.Keys ?? []);
@@ -343,6 +346,7 @@ public sealed partial class AppStore
         InvalidateOpenRouter(clearActivity: true);
         return ChangeSecrets(async () =>
         {
+            keyMemory = keyMemory.Leave(OpenRouterKeys);
             var remaining = OpenRouterKeys.Where(k => k.Source != KeySource.Managed).ToSeq();
             if (!remaining.Equals(OpenRouterKeys))
             {

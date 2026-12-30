@@ -77,7 +77,7 @@ internal static class AnthropicSpendViews
                 double? month = total.Keys > 0 ? total.Month : null;
                 return new(more, $"{label} {KeyWords.SpendAmounts(today, week, month)}",
                     $"{label}, {KeyWords.SpendSpoken(today, week, month)}", Partial: KeyWords.PartialWords(total), Hidden: hidden);
-            }, () => shell.OpenSettings("API Keys"), V(0, chart, empty));
+            }, () => shell.OpenSettings("API Keys"), V(0, chart, empty), KeyProvider.Anthropic);
     }
 
     private sealed record RowData(AnthropicKeySpend Key, KeyPrefs Prefs, bool Calendar,

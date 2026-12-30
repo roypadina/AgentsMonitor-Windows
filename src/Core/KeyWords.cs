@@ -7,6 +7,13 @@ public sealed record ApiKeyRow(KeyRef Id, string Name, string Tail, Placement Pl
 public static class KeyWords
 {
     public static string KeyCount(int n, string noun = "key") => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
+    public static string? NewHiddenWords(int count, int excluded)
+    {
+        if (count == 0) return null;
+        var suffix = excluded == 0 ? "" : excluded == count ? ", not in the Total" : $", {excluded} not in the Total";
+        return KeyCount(count, "new key") + ", hidden" + suffix;
+    }
+
     public static string SpendAmounts(double? today, double? week, double? month) => $"Today {Compact(today)} · Week {Compact(week)} · Month {Compact(month)}";
     private static string Compact(double? n) => n is { } v ? OpenRouter.FormatUsdCompact(v) : "—";
     private static string Full(double? n) => n is { } v ? OpenRouter.FormatUsd(v) : "unknown";

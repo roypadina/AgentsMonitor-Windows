@@ -68,7 +68,7 @@ internal static class OpenRouterViews
                 return new(more, words, spoken, waiting, partial,
                     Open() ? "Day, week and month follow OpenRouter's UTC calendar." : null,
                     Open() || visible == 0 ? store.HiddenKeyCount : 0);
-            }, () => shell.OpenSettings("API Keys"), empty);
+            }, () => shell.OpenSettings("API Keys"), empty, KeyProvider.OpenRouter);
     }
 
     private sealed record RowData(OpenRouterKeyConfig Config, OpenRouterKeyUsage? Usage, bool Stripe,

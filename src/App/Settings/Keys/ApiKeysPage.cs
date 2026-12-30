@@ -16,9 +16,13 @@ internal static class ApiKeysPage
     public static UIElement Build(AppStore store, Shell shell)
     {
         var period = new Live<AnthropicPeriod>(store, () => store.AnthropicPeriod, current =>
-            new PDGroup("", new PDPicker<AnthropicPeriod>("Anthropic key spend",
+            new PDPicker<AnthropicPeriod>("Anthropic key spend",
                 [(AnthropicPeriod.Last30Days, "Last 30 days"), (AnthropicPeriod.Calendar, "Today · Week · Month (UTC)")], current,
-                async next => { store.AnthropicPeriod = next; await store.Save(); })));
+                async next => { store.AnthropicPeriod = next; await store.Save(); }));
+        var defaults = new Live<NewKeyDefaults>(store, () => store.Settings.NewKeys, current => NewKeysRow(store, current));
+        var notice = new Live<Seq<(string Name, bool Counted)>>(store,
+            () => store.NewHiddenKeys().Select(key => (key.Name, key.Counted)).ToSeq(),
+            keys => NewKeysNotice(store, keys));
         var table = new ApiKeysTable(store);
         var filter = Field("Filter keys", "", "Filter keys");
         filter.Width = 160;
@@ -31,7 +35,7 @@ internal static class ApiKeysPage
             table.Set(rows);
             return table;
         });
-        var header = V(18, period, Across(providers, filter)).Margin(0, 0, 0, 8);
+        var header = V(0, new PDGroup("", period, defaults), notice, Across(providers, filter).Margin(0, 18, 0, 0)).Margin(0, 0, 0, 8);
         var totals = CustomTotals(store, shell).Margin(0, 18);
         var page = new Grid();
         page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -43,6 +47,40 @@ internal static class ApiKeysPage
         page.Children.Add(keys);
         page.Children.Add(totals);
         return page.Margin(24, 4, 24, 18);
+    }
+
+    private static PDLine NewKeysRow(AppStore store, NewKeyDefaults current)
+    {
+        CheckBox Box(string name, bool value, Func<NewKeyDefaults, bool, NewKeyDefaults> change) =>
+            Check($"New keys: {name}", value, async on =>
+            {
+                store.Settings = store.Settings with { NewKeys = change(store.Settings.NewKeys, on) };
+                await store.Save();
+            }, Text(name, PDFont.Body));
+
+        var placement = current.Placement;
+        var show = Box("Show", placement.ShowsOnMore(), (start, on) => start with { Placement = start.Placement.WithMore(on) });
+        var counted = Box("In Total", current.Counted, (start, on) => start with { Counted = on });
+        var collapsed = Box("Collapsed", placement.ShowsInPopover(), (start, on) => start with { Placement = start.Placement.WithPopover(on) });
+        var menuBar = Box("Tray", placement.ShowsInMenuBar(), (start, on) => start with { Placement = start.Placement.WithMenuBar(on) });
+        collapsed.IsEnabled = menuBar.IsEnabled = placement.ShowsOnMore();
+        return new PDLine("New keys start with", control: H(14, show, counted, collapsed, menuBar))
+            .Tip("For keys that appear later in OpenRouter or Anthropic. Keys already here stay as they are. Tray is for OpenRouter keys.");
+    }
+
+    private static UIElement NewKeysNotice(AppStore store, IReadOnlyList<(string Name, bool Counted)> keys)
+    {
+        if (keys.Count == 0) return new Border();
+        var names = keys.Select(key => key.Name).ToArray();
+        var list = names.Length == 1 ? names[0] : string.Join(", ", names[..^1]) + (names.Length == 2 ? " and " : ", and ") + names[^1];
+        var words = $"{KeyWords.NewHiddenWords(keys.Count, keys.Count(key => !key.Counted))}: {list}";
+        var label = Said(words, PDFont.Small, PDColor.SecondaryInk).Tip(words);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        var show = new PDButton("Show", async () => await store.ShowNewKeys(),
+            "In the open list and in the Total", small: true);
+        var keepHidden = new PDButton("Keep Hidden", async () => await store.KeepNewKeysHidden(),
+            "Leave them as they are and don't mention them again", small: true);
+        return Across(label.Margin(0, 0, 8), H(8, show, keepHidden)).Margin(0, 18, 0, 0);
     }
 
     internal static Seq<ApiKeyRow> All(AppStore store)
