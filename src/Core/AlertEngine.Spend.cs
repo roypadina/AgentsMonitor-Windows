@@ -16,7 +16,7 @@ public sealed partial class AlertEngine
             var stored = Memory.GetValueOrDefault(key);
             var fire = breached && (stored is null || !IsSameWindow(stored.Window, window) || stored.Level == AlertLevel.None);
             Memory[key] = new MemoryEntry(breached ? rule.Level : AlertLevel.None, window);
-            if (fire) alerts.Add(new Alert(OpenRouter.AlertAccountId, "OpenRouter", key, title, body, rule.Level));
+            if (fire) alerts.Add(new Alert(OpenRouter.AlertAccountId, "OpenRouter", key, title, body, rule.Level) { SpendRule = rule });
         }
 
         IEnumerable<OpenRouterKeyUsage> Scoped(SpendScope scope) =>
@@ -30,7 +30,7 @@ public sealed partial class AlertEngine
             switch (rule.Kind)
             {
                 case SpendRuleKind.Spend:
-                    var window = rule.Window.IsRolling() ? (DateTimeOffset?)null : rule.Window.Start(now);
+                    var window = rule.WindowStart(null, now);
                     void Test(string target, double total, string name) =>
                         Check(rule, target, total >= rule.Threshold, window, $"OpenRouter — {name}",
                             $"{OpenRouter.FormatUsd(total)} spent {rule.Window.Phrase()} · over {OpenRouter.FormatUsd(rule.Threshold)}");
@@ -57,7 +57,7 @@ public sealed partial class AlertEngine
                     {
                         if (key.CapTotal is not { } total || key.CapRemaining is not { } remaining || total <= 0)
                             continue;
-                        var capWindow = OpenRouter.UtcWindowStart(key.LimitReset ?? key.Budget?.ResetInterval, now);
+                        var capWindow = rule.WindowStart(key, now);
                         var percent = remaining / total * 100;
                         var isPercent = rule.Unit == SpendUnit.Percent;
                         var value = isPercent ? percent : remaining;

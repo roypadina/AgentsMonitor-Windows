@@ -78,6 +78,29 @@ public sealed class PopupPictures
         WpfHost.Save($"popup-long-{look}", () => PDPopup.MakeContent(PopupStyles.Single(alert, style, now, () => { })), PopupStyles.NoticeWidth);
     });
 
+    [Theory]
+    [InlineData("meter")]
+    [InlineData("hairline")]
+    [InlineData("capsule")]
+    [InlineData("island")]
+    public Task SingleWithSnooze(string look) => WpfHost.Run(() =>
+    {
+        using var scene = Scenes.Load("main");
+        var now = scene.Shell.Clock.GetUtcNow();
+        var alert = new Alert(Guid.Empty, "Workshop", "session", "Workshop — Session", "85% used",
+            AlertLevel.Warning, new(85, 80, now.AddHours(2)));
+        var style = AgentsMonitor.Names.Parse<PopupStyle>(look)!.Value;
+
+        WpfHost.Save($"popup-snooze-{look}", () => PDPopup.MakeContent(
+            PopupStyles.Single(alert, style, now, () => { }, GuideSamples.SampleSnooze()), expanded: true), PopupStyles.NoticeWidth);
+    });
+
+    [Fact]
+    public Task GroupWithSnooze() => WpfHost.Run(() =>
+    {
+        WpfHost.Save("popup-snooze-group", GuideSamples.Alerts, PopupStyles.NoticeWidth + 32);
+    });
+
     [Fact]
     public Task MeterLeavesRoomForTheValueBesideAnUnbrokenTitle() => WpfHost.Run(() =>
     {

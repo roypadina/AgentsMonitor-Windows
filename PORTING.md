@@ -67,7 +67,7 @@ The vectors hold the Mac's words; `tests/Core/Vectors/WindowsWords.cs` maps them
 - Removing an account: Enter means Cancel for an own login; on the Mac, Return does nothing there.
 - An ntfy token is not sent over http to a server outside the user's network (macOS blocks such requests by itself).
 - A refresh token the server refused is not sent again; the Mac asks once per check.
-- Updates have a group in General settings.
+- In Settings › General › Updates, choose when a new version brings a pop-up.
 - About is one Settings page; the Mac has a page and a window.
 - Account files also refuse junctions and Windows reparse points in profile paths, along with WSL folders. On Windows the Claude Code sign-in file must pass the same checks as the profile metadata.
 - Account import and undo save the account list and settings together through the Windows state file. A failed state-file write preserves the previous state and its undo. After an interruption, a staged backup is promoted only if the saved accounts or settings confirm the import. The local backup folder uses Windows permissions for the current user and System.

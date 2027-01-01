@@ -10,15 +10,19 @@ namespace AgentsMonitor.App;
 internal sealed class Popups(AppStore store, Shell shell)
 {
     private readonly PopupQueue queue = new(shell.Clock);
-    private readonly HashSet<PopupQueue.Entry> grouped = [];
+    private readonly PopupReminders reminders = new(store, shell.Clock);
+    private readonly Dictionary<PopupQueue.Entry, FrameworkElement> grouped = [];
     private DispatcherOperation? flush, update;
     private PopupQueue.Shown? showing;
     private PDPopup? single, preview;
     private PDPopupGroup? group;
+    private PDPopupSpot? spot;
+    private DispatcherTimer? dragWait;
     private FrameworkElement? anchor;
     private Window? window;
     private Quiet? quiet;
     private bool ending;
+    private bool MenuIsOpen => single?.MenuIsOpen == true || group?.MenuIsOpen == true;
 
     public void PopUp(Alert alert, bool sound, Action<bool> completed)
     {
@@ -29,18 +33,36 @@ internal sealed class Popups(AppStore store, Shell shell)
         }
         var welcome = Welcome();
         var style = alert.Style(AlertStylePage.Style(store.Settings, alert.Case));
-        queue.Enqueue(new(alert, style, sound, completed));
+        var item = new PopupQueue.Entry(alert, style, sound, completed);
         if (!welcome)
         {
+            queue.Enqueue(item);
             Stop();
             return;
         }
+        Enqueue(item);
+    }
+
+    private void Enqueue(PopupQueue.Entry item)
+    {
+        queue.Enqueue(item);
         // One refresh delivers its alerts in the same turn of the dispatcher.
         flush ??= Application.Current.Dispatcher.InvokeAsync(Flush, DispatcherPriority.Background);
     }
 
     public void Preview(AlertCase what, PopupStyle style)
     {
+        if (ending || shell.IsEnding) return;
+        if (single is { MenuIsOpen: true } popup)
+        {
+            popup.WhenFree(() => { if (single == popup) Preview(what, style); });
+            return;
+        }
+        if (group is { MenuIsOpen: true } block)
+        {
+            block.WhenFree(() => { if (group == block) Preview(what, style); });
+            return;
+        }
         var critical = what == AlertCase.Critical;
         var percent = critical ? 95 : 80;
         var alert = new Alert(Guid.NewGuid(), "Claude", "preview", critical ? "Claude — Week" : "Claude — Session",
@@ -63,6 +85,7 @@ internal sealed class Popups(AppStore store, Shell shell)
     public void CloseAll()
     {
         ending = true;
+        reminders.CancelAll();
         Stop();
     }
 
@@ -72,6 +95,7 @@ internal sealed class Popups(AppStore store, Shell shell)
         update?.Abort();
         flush = update = null;
         queue.Clear();
+        ForgetSpot();
         if (quiet is not null) quiet.Changed -= QuietChanged;
         quiet = null;
         EndPreview();
@@ -87,7 +111,17 @@ internal sealed class Popups(AppStore store, Shell shell)
             return;
         }
         if (!queue.Flush()) return;
-        EndPreview();
+        if (preview is { } sample)
+        {
+            // The kit waits until a sample can be replaced, even when the real alert arrives mid-drag.
+            sample.WhenFree(() =>
+            {
+                if (preview != sample) return;
+                EndPreview();
+                RequestUpdate();
+            });
+            return;
+        }
         update?.Abort();
         Update();
     }
@@ -98,17 +132,27 @@ internal sealed class Popups(AppStore store, Shell shell)
     private void Update()
     {
         update = null;
-        if (queue.Previewed is not null) return;
-        var hovered = window?.IsMouseOver == true || group?.PointerOver == true;
-        var target = queue.Target(showing, hovered);
-        if (target is null)
+        if (preview is not null || queue.Previewed is not null || MenuIsOpen) return;
+        if (spot?.IsDragging == true)
         {
-            CloseShown();
+            WaitForDrop();
             return;
         }
-        if (!Welcome())
+        var hovered = window?.IsMouseOver == true || group?.PointerOver == true;
+        var target = queue.Target(showing, hovered);
+        if (target is not null)
         {
-            Stop();
+            if (!Welcome())
+            {
+                Stop();
+                return;
+            }
+            target = queue.Target(showing, hovered, item => grouped.ContainsKey(item) || reminders.Refresh(item));
+        }
+        if (target is null)
+        {
+            ForgetSpot();
+            CloseShown();
             return;
         }
 
@@ -117,20 +161,21 @@ internal sealed class Popups(AppStore store, Shell shell)
         {
             if (hovered) queue.Released(showing);
             CloseShown();
+            spot ??= new PDPopupSpot();
             try
             {
                 showing = target;
                 if (target.Single is { } item)
                 {
-                    var content = PopupStyles.Single(item.Alert, item.Style, shell.Clock.GetUtcNow(), OfferCopy(item));
+                    var content = PopupStyles.Single(item.Alert, item.Style, shell.Clock.GetUtcNow(), OfferCopy(item), SnoozeButton(item));
                     Observe((FrameworkElement?)content.Body ?? content.Sign);
-                    single = PDPopup.Show(content, queue.Seconds(target), reason => Closed(target, reason));
+                    single = PDPopup.Show(content, queue.Seconds(target), reason => Closed(target, reason), spot: spot);
                 }
                 else
                 {
                     var entries = queue.Items.Reverse().ToArray();
-                    grouped.UnionWith(entries);
-                    group = PDPopupGroup.Show("", entries.Select(Row), queue.Seconds(target), reason => Closed(target, reason), Count, PopupStyles.BlockWords);
+                    group = PDPopupGroup.Show("", entries.Select(Row), queue.Seconds(target), reason => Closed(target, reason),
+                        Count, PopupStyles.BlockWords, spot: spot);
                 }
             }
             catch
@@ -145,7 +190,7 @@ internal sealed class Popups(AppStore store, Shell shell)
         else if (group is { } block)
         {
             foreach (var entry in queue.Items.Reverse())
-                if (grouped.Add(entry))
+                if (!grouped.ContainsKey(entry))
                 {
                     newest ??= entry;
                     block.Add(Row(entry), queue.Seconds(new(entry)));
@@ -177,16 +222,95 @@ internal sealed class Popups(AppStore store, Shell shell)
         if (target.Single is { } shown) shown.Complete(shown: true);
         else
             // The block represents these alerts, including any grouped under "+N more".
-            foreach (var entry in grouped) entry.Complete(shown: true);
+            foreach (var (entry, sign) in grouped)
+                if (!entry.IsReminder || sign.IsVisible) entry.Complete(shown: true);
+        if (group is { } block && grouped.Keys.Any(entry => entry.IsReminder))
+            Application.Current.Dispatcher.InvokeAsync(() => CompleteReminderRows(block), DispatcherPriority.Background);
     }
 
-    private PDPopupGroupRow Row(PopupQueue.Entry item) =>
-        PopupStyles.Row(item.Alert, shell.Clock.GetUtcNow(), store.Settings.GroupAlwaysExpanded, () =>
+    private void CompleteReminderRows(PDPopupGroup block)
+    {
+        if (group != block || MenuIsOpen) return;
+        if (spot?.IsDragging == true)
         {
+            WaitForDrop();
+            return;
+        }
+        var retry = false;
+        foreach (var (entry, sign) in grouped)
+        {
+            if (!entry.IsReminder) continue;
+            if (sign.IsVisible) entry.Complete(shown: true);
+            else
+            {
+                queue.Dismiss(entry);
+                retry = true;
+            }
+        }
+        if (!retry) return;
+
+        // Rows behind "+N more" have not been seen. Try them again with fresh numbers.
+        if (queue.Items.Count == 0) ForgetSpot();
+        CloseShown();
+        RequestUpdate();
+    }
+
+    private PDPopupGroupRow Row(PopupQueue.Entry item)
+    {
+        var row = PopupStyles.Row(item.Alert, shell.Clock.GetUtcNow(), store.Settings.GroupAlwaysExpanded, () =>
+        {
+            if (item.IsReminder) item.Complete(shown: true);
             queue.Dismiss(item);
             grouped.Remove(item);
+            if (queue.Items.Count == 0) ForgetSpot();
             RequestUpdate();
-        }, OfferCopy(item));
+        }, OfferCopy(item), SnoozeButton(item));
+        grouped.Add(item, row.Sign);
+        return row;
+    }
+
+    private PDButton? SnoozeButton(PopupQueue.Entry item) => CopyForAgent.Offers(item.Alert)
+        ? PopupStyles.SnoozeButton(time => Snooze(item, time), (from, choices) =>
+        {
+            if (showing?.Single == item) single?.OpenMenu(from, choices, MenuClosed);
+            else if (grouped.ContainsKey(item)) group?.OpenMenu(from, choices, MenuClosed);
+        })
+        : null;
+
+    private void MenuClosed()
+    {
+        if (showing is null) return;
+        queue.Released(showing);
+        RequestUpdate();
+    }
+
+    private void Snooze(PopupQueue.Entry item, TimeSpan time)
+    {
+        if (ending || shell.IsEnding || !queue.Snooze(item)) return;
+        reminders.Later(item, time, Wake);
+        if (queue.Items.Count == 0) ForgetSpot();
+        // The kit owns each row's removal. Rebuild from the remaining entries at the same spot.
+        CloseShown();
+        RequestUpdate();
+    }
+
+    private void Wake(PopupQueue.Entry item)
+    {
+        if (ending || shell.IsEnding) return;
+        // A reminder has no Windows notification to fall back on. On a locked PC or in full screen it waits while it still applies.
+        if (!Welcome())
+        {
+            Retry();
+            return;
+        }
+        item.AwaitPresentation(Retry);
+        Enqueue(item);
+
+        void Retry()
+        {
+            if (!ending && !shell.IsEnding) reminders.Retry(item, Wake);
+        }
+    }
 
     private Action? OfferCopy(PopupQueue.Entry item) =>
         PopupCopy.Offer(item.Alert, item.ShownAt ??= shell.Clock.GetUtcNow(), shell.Clock,
@@ -222,6 +346,30 @@ internal sealed class Popups(AppStore store, Shell shell)
         RequestUpdate();
     }
 
+    private void WaitForDrop()
+    {
+        if (dragWait is not null) return;
+        // The spot also ends drags on capture loss, when the window may get no button-up event.
+        var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(50) };
+        dragWait = timer;
+        timer.Tick += (_, _) =>
+        {
+            if (spot?.IsDragging == true) return;
+            timer.Stop();
+            dragWait = null;
+            queue.Released(showing);
+            RequestUpdate();
+        };
+        timer.Start();
+    }
+
+    private void ForgetSpot()
+    {
+        dragWait?.Stop();
+        dragWait = null;
+        spot = null;
+    }
+
     private void Closed(PopupQueue.Shown target, PDPopupCloseReason reason)
     {
         if (showing != target) return;
@@ -231,6 +379,7 @@ internal sealed class Popups(AppStore store, Shell shell)
             if (reason is PDPopupCloseReason.Answered or PDPopupCloseReason.Dismissed) queue.Released(target);
         }
         else queue.DismissBlock();
+        if (queue.Items.Count == 0) ForgetSpot();
         CloseShown();
         RequestUpdate();
     }
@@ -241,16 +390,19 @@ internal sealed class Popups(AppStore store, Shell shell)
         Observe(null);
         WatchWindow(null);
         grouped.Clear();
-        single?.Close();
-        group?.Close();
+        var popup = single;
+        var block = group;
         single = null;
         group = null;
+        popup?.Close();
+        block?.Close();
     }
 
     private void EndPreview()
     {
-        preview?.Close();
+        var sample = preview;
         preview = null;
+        sample?.Close();
     }
 
     private bool Welcome()
@@ -267,4 +419,27 @@ internal sealed class Popups(AppStore store, Shell shell)
     {
         if (quiet?.PopUpWelcome == false) Stop();
     }
+}
+
+/// <summary>Snoozes live only in this run, including while the desktop temporarily holds pop-ups back.</summary>
+internal sealed class PopupReminders(AppStore store, TimeProvider clock)
+{
+    private readonly PDSnoozes snoozes = new(clock);
+
+    public void Later(PopupQueue.Entry item, TimeSpan time, Action<PopupQueue.Entry> wake)
+    {
+        item.BeginReminder(clock.GetUtcNow());
+        Schedule(item, time, wake);
+    }
+
+    public void Retry(PopupQueue.Entry item, Action<PopupQueue.Entry> wake) => Schedule(item, TimeSpan.FromMinutes(1), wake);
+
+    public bool Refresh(PopupQueue.Entry item) => item.RefreshReminder(
+        (alert, snoozedAt) => store.CurrentAlert(alert, snoozedAt),
+        current => current.Style(AlertStylePage.Style(store.Settings, current.Case)));
+
+    private void Schedule(PopupQueue.Entry item, TimeSpan time, Action<PopupQueue.Entry> wake) =>
+        snoozes.Later(item.Id.ToString("N"), time, () => { if (Refresh(item)) wake(item); });
+
+    public void CancelAll() => snoozes.CancelAll();
 }

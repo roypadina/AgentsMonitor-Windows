@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Choose when a pop-up tells you about a new version: when it is out, once a week or never. The tray menu and Settings always show it, with the changes of every version you missed.
+- Drag alert pop-ups to move them, or snooze an alert for 15 minutes, an hour, or four hours.
 - **Copy for Agent** on pop-up alerts copies the alert and read-only commands for an agent session you already have open.
 
 ### Fixed

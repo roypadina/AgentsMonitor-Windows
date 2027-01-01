@@ -155,6 +155,122 @@ public sealed class PopupQueueTests
     }
 
     [Fact]
+    public void SnoozedEntryReturnsWithItsIdentityAndNoSoundOrSecondDelivery()
+    {
+        var clock = new Clock();
+        var queue = new PopupQueue(clock);
+        var completed = new List<bool>();
+        var warning = Entry(sound: true, completed: completed.Add);
+        var id = warning.Id;
+        queue.Enqueue(warning);
+        queue.Flush();
+        Assert.True(queue.Snooze(warning));
+        Assert.False(queue.Snooze(warning));
+        Assert.Empty(queue.Items);
+        Assert.Equal([true], completed);
+
+        warning.BeginReminder(clock.GetUtcNow());
+        clock.Advance(900);
+        var critical = Entry(AlertLevel.Critical, sound: true);
+        queue.Enqueue(critical);
+        Assert.True(warning.RefreshReminder((original, _) => original with { Body = "97% used" }, _ => PopupStyle.Meter));
+        queue.Enqueue(warning);
+        queue.Flush();
+
+        Assert.Same(warning, queue.Items[1]);
+        Assert.Equal(id, queue.Items[1].Id);
+        Assert.Equal("97% used", warning.Alert.Body);
+        Assert.Equal(AlertLevel.Warning, warning.Alert.Level);
+        Assert.False(warning.Sound);
+        Assert.Equal([AlertCase.Critical], queue.TakeSounds(PopupQueue.Shown.Block));
+        warning.Complete(shown: true);
+        queue.Clear();
+        Assert.Equal([true], completed);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ClearingAnUnseenReminderRetriesOnceWhetherPendingOrHeldBack(bool flushed)
+    {
+        var clock = new Clock();
+        var queue = new PopupQueue(clock);
+        var first = Entry();
+        var reminder = Entry();
+        var original = reminder.Alert;
+        var snoozedAt = clock.GetUtcNow();
+        var retries = 0;
+        queue.Enqueue(first);
+        queue.Flush();
+        reminder.BeginReminder(snoozedAt);
+        reminder.AwaitPresentation(() => retries++);
+        queue.Enqueue(reminder);
+        if (flushed)
+        {
+            queue.Flush();
+            Assert.Equal(new(first), queue.Target(new(first), held: true));
+        }
+
+        queue.Clear();
+        queue.Clear();
+        Assert.Equal(1, retries);
+        clock.Advance(60);
+        queue.Enqueue(reminder);
+        queue.Flush();
+        reminder.AwaitPresentation(() => retries++);
+        Assert.Equal(new(reminder), queue.Target(null, false, item => item.RefreshReminder((alert, since) =>
+        {
+            Assert.Same(original, alert);
+            Assert.Equal(snoozedAt, since);
+            return alert with { Body = "90% used" };
+        }, _ => PopupStyle.Meter)));
+        reminder.Complete(shown: true);
+        queue.Clear();
+        Assert.Equal(1, retries);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AReturningReminderIsCheckedAgainWhenItCanBeShown(bool stillApplies)
+    {
+        var clock = new Clock();
+        var queue = new PopupQueue(clock);
+        var first = Entry();
+        var reminder = Entry();
+        var original = reminder.Alert;
+        var snoozedAt = clock.GetUtcNow();
+        var retries = 0;
+        reminder.BeginReminder(snoozedAt);
+        clock.Advance(900);
+        Assert.True(reminder.RefreshReminder((_, _) => original with { Body = "90% used" }, _ => PopupStyle.Meter));
+        reminder.AwaitPresentation(() => retries++);
+        queue.Enqueue(first);
+        queue.Enqueue(reminder);
+        queue.Flush();
+        var checks = 0;
+        bool Recheck(PopupQueue.Entry item) => item.RefreshReminder((alert, since) =>
+        {
+            checks++;
+            Assert.Same(original, alert);
+            Assert.Equal(snoozedAt, since);
+            return stillApplies ? alert with { Body = "94% used" } : null;
+        }, _ => PopupStyle.Meter);
+
+        Assert.Equal(new(first), queue.Target(new(first), held: true, Recheck));
+        Assert.Equal(0, checks);
+        clock.Advance(60);
+        Assert.Equal(stillApplies ? PopupQueue.Shown.Block : new(first), queue.Target(new(first), held: false, Recheck));
+        Assert.Equal(1, checks);
+        if (stillApplies) Assert.Equal("94% used", reminder.Alert.Body);
+        else
+        {
+            Assert.DoesNotContain(reminder, queue.Items);
+            queue.Clear();
+            Assert.Equal(0, retries);
+        }
+    }
+    [Fact]
     public void ClearingAtQuitFallsBackOnceForEveryUnshownAlert()
     {
         var queue = new PopupQueue(new Clock());
@@ -180,22 +296,6 @@ public sealed class PopupQueueTests
         Assert.Null(queue.Previewed);
         Assert.False(queue.Flush());
     }
-
-    [Fact]
-    public void AnAlertArrivingAfterCloseAllFallsBackWithoutOpeningAPopup() => Sta.Run(() =>
-    {
-        using var dirs = new TestDirs();
-        var home = dirs.Home();
-        var log = new Log(home);
-        using var backend = new Backend(home, Endpoints.Real, new MemorySecrets(), new Questions(), new Clock(), log);
-        var shell = new Shell(backend, log, preview: true);
-        using var kit = shell.Kit;
-        shell.Popups.CloseAll();
-
-        List<bool> completed = [];
-        ((IAlertChannels)shell).PopUp(Entry().Alert, sound: false, completed.Add);
-        Assert.Equal([false], completed);
-    });
 
     [Theory]
     [InlineData(true)]

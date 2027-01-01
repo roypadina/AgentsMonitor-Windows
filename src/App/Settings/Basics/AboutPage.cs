@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using PadinaDesign;
@@ -28,11 +29,8 @@ internal static class AboutPage
         description.TextAlignment = TextAlignment.Center;
         description.MaxWidth = 390;
         var updater = shell.Kit.Updater;
-        var entry = UpdateMenu.Entry(updater);
-        var update = new PDButton(entry.Title, () => UpdateMenu.Entry(updater).Run?.Invoke(), "Look for a newer version", glyph: entry.Glyph)
-        {
-            IsEnabled = entry.Enabled
-        };
+        var update = new PDButton("", () => UpdateMenu.Entry(updater).Run?.Invoke(), "");
+        RefreshUpdate(updater.State);
         update.Loaded += (_, _) =>
         {
             updater.Changed += RefreshUpdate;
@@ -43,7 +41,7 @@ internal static class AboutPage
         var guides = Row(
             new PDButton("Welcome Guide…", () => WelcomeWindow.Show(shell), "The window from the first launch"),
             new PDButton("Agents Monitor Guide", () => shell.Kit.Guide.ShowTour(), "A short tour of the tray, the panel, alerts and accounts"),
-            new PDButton("Release Notes", () => shell.OpenAddress(shell.Kit.App.Releases), "Open the Releases page on GitHub"));
+            new PDButton("All Versions…", () => shell.OpenAddress(KitParts.ChangelogAddress), "Open the notes for every release"));
         var feedback = Row(
             new PDButton("Report a Bug", shell.ReportBug, "Open the bug report form"),
             new PDButton("Request a Feature", shell.RequestFeature, "Open the feature request form"));
@@ -63,7 +61,11 @@ internal static class AboutPage
         void RefreshUpdate(UpdateState _)
         {
             var command = UpdateMenu.Entry(updater);
-            update.Label(command.Title, command.Glyph);
+            var ready = updater.OfferedVersion is not null;
+            var tip = ready ? "Read the changes and install the update" : "Look for a newer version";
+            update.Label(ready ? "What's New and Install…" : command.Title, command.Glyph);
+            update.Tip(tip);
+            AutomationProperties.SetHelpText(update, tip);
             update.IsEnabled = command.Enabled;
         }
     }

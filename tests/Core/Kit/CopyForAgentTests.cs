@@ -160,6 +160,10 @@ public sealed class CopyForAgentTests
     [InlineData("test", AlertLevel.Warning)]
     [InlineData("preview", AlertLevel.Critical)]
     [InlineData("session", AlertLevel.None)]
-    public void SamplesAndNonAlertsHaveNoPrompt(string key, AlertLevel level) =>
-        Assert.Null(Prompt(AccountAlert(key, "Sample", "80% used", level)));
+    public void SamplesAndNonAlertsOfferNoAction(string key, AlertLevel level)
+    {
+        var alert = AccountAlert(key, "Sample", "80% used", level);
+        Assert.False(CopyForAgent.Offers(alert));
+        Assert.Null(Prompt(alert));
+    }
 }

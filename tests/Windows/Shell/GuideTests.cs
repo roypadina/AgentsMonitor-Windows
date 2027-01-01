@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using AgentsMonitor.App;
 using PadinaDesign;
+using PadinaKit;
 
 namespace AgentsMonitor.Tests;
 
@@ -28,8 +29,16 @@ public sealed class GuideTests
             Assert.False(string.IsNullOrWhiteSpace(page.Text));
             Assert.False(string.IsNullOrWhiteSpace(page.Picture));
             Assert.Equal("1.0", page.Introduced);
-            Assert.Null(page.Updated);
-            Assert.Null(page.Changed);
+            if (page.Id == "alert-style")
+            {
+                Assert.Equal("NEXT", page.Updated);
+                Assert.Equal("Drag alerts to move them, or choose Snooze.", page.Changed);
+            }
+            else
+            {
+                Assert.Null(page.Updated);
+                Assert.Null(page.Changed);
+            }
         });
 
     }
@@ -41,6 +50,18 @@ public sealed class GuideTests
         var page = Assert.Single(GuidePages.News, page => page.Id == "copy-for-agent");
         Assert.Equal("NEXT", page.Introduced);
         Assert.Contains(GuidePages.Tour, tour => tour.Id == page.ShowInGuide);
+    }
+
+    [Fact]
+    public void NewsIncludesUpdateNoticesAndTheAppEmbedsItsChangelog()
+    {
+        Assert.Empty(GuideRules.Check(GuidePages.Tour, GuidePages.News));
+        var page = Assert.Single(GuidePages.News, page => page.Id == "update-notices");
+        Assert.Equal("NEXT", page.Introduced);
+        Assert.Contains("Settings › General", page.Text, StringComparison.Ordinal);
+        var changelog = KitParts.ReadChangelog();
+        Assert.Contains("## [Unreleased]", changelog, StringComparison.Ordinal);
+        Assert.Contains("Drag alert pop-ups", changelog, StringComparison.Ordinal);
     }
 
     [Fact]

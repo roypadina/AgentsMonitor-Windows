@@ -12,6 +12,9 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Core/Core.csproj" />
     <ProjectReference Include="../Support/Support.csproj" />
+    <!-- The popup queue has no Windows dependencies. -->
+    <Compile Include="../../src/App/Popups/PopupQueue.cs" Link="Kit/PopupQueue.cs" />
+    <Compile Include="../../src/App/Popups/PopupStyle.cs" Link="Kit/PopupStyle.cs" />
     <ProjectReference Include="../../src/Cli/Cli.csproj" ReferenceOutputAssembly="false" OutputItemType="CommandCli" />
     <!-- The tests start this stand-in as claude.exe: build it with them, do not link it. -->
     <ProjectReference Include="../FakeClaude/FakeClaude.csproj" ReferenceOutputAssembly="false" />

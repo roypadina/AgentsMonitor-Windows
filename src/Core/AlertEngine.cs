@@ -15,6 +15,8 @@ public sealed record AlertGauge(int Percent, int? Threshold, DateTimeOffset? Res
 public sealed record Alert(Guid AccountId, string AccountName, string Key, string Title, string Body, AlertLevel Level, AlertGauge? Gauge = null)
 {
     public AlertCase Case => Level == AlertLevel.Critical ? AlertCase.Critical : AlertCase.Warning;
+    internal DateTimeOffset? BurstStartedAt { get; init; }
+    internal SpendRule? SpendRule { get; init; }
 }
 
 /// <summary>De-dupe memory of one limit, spend watch or spend rule. Dates are stored as Swift writes them (since 2001).</summary>
@@ -32,6 +34,7 @@ public sealed partial class AlertEngine
     internal Dictionary<string, MemoryEntry> Memory { get; private set; } = [];
     /// <summary>The lines each limit was judged with last, in this run.</summary>
     private readonly Dictionary<string, AlertThresholds> judgedWith = [];
+    private readonly Dictionary<Guid, DateTimeOffset> spendBurstStarts = [];
 
     public Seq<Alert> Evaluate(Account account, AccountState state, DateTimeOffset now)
     {
@@ -97,17 +100,7 @@ public sealed partial class AlertEngine
     {
         var accountId = Json.Id(account.Id);
         var key = $"{accountId}|{limit.Id}";
-        var reached = ThresholdLevel(limit.Percent);
-        if (account.Provider == Provider.Claude)
-        {
-            var graded = limit.Severity switch
-            {
-                Severity.Warning => AlertLevel.Warning,
-                Severity.Critical => AlertLevel.Critical,
-                _ => AlertLevel.None
-            };
-            if (graded > reached) reached = graded;
-        }
+        var reached = ReachedLevel(account, limit);
 
         var stored = Memory.GetValueOrDefault(key);
         // Older versions called the Codex week or month "session".
@@ -127,20 +120,49 @@ public sealed partial class AlertEngine
             (!sameWindow && stored is not null && level > AlertLevel.None);
         // Keep the first reset time so polling jitter cannot move the window a little at a time.
         Memory[key] = new MemoryEntry(level, sameWindow && stored is not null ? stored.Window : limit.ResetsAt);
-        if (!shouldFire) return null;
+        return shouldFire ? LimitAlert(account, limit, level) : null;
+    }
 
-        return new Alert(account.Id, account.Name, limit.Id, $"{account.Name} — {limit.Label}",
+    internal Alert? CurrentLimitAlert(Alert original, Account account, UsageSnapshot snapshot, DateTimeOffset now)
+    {
+        var limit = snapshot.Limits.FirstOrDefault(limit => limit.Id == original.Key);
+        if (limit is null && snapshot.Spend?.AsLimit is { } spend && spend.Id == original.Key) limit = spend;
+        var reset = original.Gauge?.ResetsAt;
+        if (limit is null || reset <= now || limit.ResetsAt <= now || !IsSameWindow(reset, limit.ResetsAt) ||
+            ReachedLevel(account, limit) < original.Level) return null;
+        return LimitAlert(account, limit, original.Level);
+    }
+
+    private Alert LimitAlert(Account account, LimitInfo limit, AlertLevel level) =>
+        new(account.Id, account.Name, limit.Id, $"{account.Name} — {limit.Label}",
             FormattableString.Invariant($"{limit.Percent}% used"), level,
             new AlertGauge(limit.Percent, level == AlertLevel.Critical ? Thresholds.Critical : Thresholds.Warning, limit.ResetsAt));
+
+    private AlertLevel ReachedLevel(Account account, LimitInfo limit)
+    {
+        var reached = ThresholdLevel(limit.Percent);
+        if (account.Provider != Provider.Claude) return reached;
+        return limit.Severity switch
+        {
+            Severity.Critical => AlertLevel.Critical,
+            Severity.Warning when reached == AlertLevel.None => AlertLevel.Warning,
+            _ => reached,
+        };
     }
 
     private Alert? EvaluateSpendBurst(Account account, SpendInfo? spend, DateTimeOffset now)
     {
-        if (spend is not { Enabled: true }) return null;
+        if (spend is null) return null;
+        if (!spend.Enabled)
+        {
+            spendBurstStarts.Remove(account.Id);
+            return null;
+        }
         var key = $"{Json.Id(account.Id)}|spendWatch";
         var stored = Memory.GetValueOrDefault(key);
         if (stored?.UsedMinor is not { } lastUsed || spend.UsedMinor < lastUsed)
         {
+            spendBurstStarts.Remove(account.Id);
             Memory[key] = new MemoryEntry(AlertLevel.None, null, spend.UsedMinor);
             return null;
         }
@@ -152,17 +174,35 @@ public sealed partial class AlertEngine
             return null;
         }
 
-        var isNewBurst = stored.LastIncreaseAt is not { } lastIncrease || now - lastIncrease >= SpendBurstIdle || now < lastIncrease;
+        var isNewBurst = !WithinBurst(stored.LastIncreaseAt, now);
         Memory[key] = new MemoryEntry(AlertLevel.None, null, spend.UsedMinor, now);
         if (!isNewBurst) return null;
 
-        var note = $"{spend.Format(spend.UsedMinor - lastUsed)} just used";
+        spendBurstStarts[account.Id] = now;
+        return SpendBurstAlert(account, spend, now, spend.UsedMinor - lastUsed);
+    }
+
+    internal Alert? CurrentSpendBurst(Alert original, Account account, SpendInfo? spend, DateTimeOffset now)
+    {
+        if (spend is not { Enabled: true } || original.BurstStartedAt is not { } startedAt ||
+            !spendBurstStarts.TryGetValue(account.Id, out var currentStart) || currentStart != startedAt ||
+            !WithinBurst(Memory.GetValueOrDefault($"{Json.Id(account.Id)}|spendWatch")?.LastIncreaseAt, now)) return null;
+        return SpendBurstAlert(account, spend, startedAt);
+    }
+
+    private static bool WithinBurst(DateTimeOffset? lastIncrease, DateTimeOffset now) =>
+        lastIncrease is { } at && now >= at && now - at < SpendBurstIdle;
+
+    private static Alert SpendBurstAlert(Account account, SpendInfo spend, DateTimeOffset startedAt, long? delta = null)
+    {
+        var note = delta is { } increase ? $"{spend.Format(increase)} just used" : null;
         var used = spend.UsedFormatted;
         var limit = spend.LimitFormatted;
         var monthly = limit is null ? $"{used} this month" : $"{used} of {limit} this month";
         var gauge = limit is null ? null : new AlertGauge(spend.Percent, null, null, used, limit, note);
-        return new Alert(account.Id, account.Name, "spendBurst", $"{account.Name} — extra usage started",
-            $"{note} · {monthly}", AlertLevel.Warning, gauge);
+        var title = delta is null ? "extra usage" : "extra usage started";
+        return new Alert(account.Id, account.Name, "spendBurst", $"{account.Name} — {title}",
+            note is null ? monthly : $"{note} · {monthly}", AlertLevel.Warning, gauge) { BurstStartedAt = startedAt };
     }
 
     internal static bool IsSameWindow(DateTimeOffset? a, DateTimeOffset? b) =>

@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Effects;
 using AgentsMonitor.Platform;
 using PadinaDesign;
+using PadinaKit;
 using static PadinaDesign.PD;
 
 namespace AgentsMonitor.App;
@@ -65,8 +66,8 @@ internal static class GuideSamples
     {
         var now = TimeProvider.System.GetUtcNow();
         var group = PDPopupGroup.MakeContent("", [
-            PopupStyles.Row(Alert(critical: true, now), now, expanded: true, copy: () => { }),
-            PopupStyles.Row(Alert(critical: false, now), now, expanded: false, copy: () => { })
+            PopupStyles.Row(Alert(critical: true, now), now, expanded: true, copy: () => { }, snooze: SampleSnooze()),
+            PopupStyles.Row(Alert(critical: false, now), now, expanded: false, copy: () => { }, snooze: SampleSnooze())
         ], count => PopupStyles.Count(count, AlertCase.Critical), PopupStyles.BlockWords);
         group.Width = PopupStyles.NoticeWidth;
         return Fit(group);
@@ -75,9 +76,28 @@ internal static class GuideSamples
     internal static FrameworkElement CopyForAgent()
     {
         var now = TimeProvider.System.GetUtcNow();
-        var toast = PDPopup.MakeContent(PopupStyles.Single(Alert(critical: false, now), PopupStyle.Meter, now, () => { }));
+        var toast = PDPopup.MakeContent(PopupStyles.Single(Alert(critical: false, now), PopupStyle.Meter, now, () => { }, SampleSnooze()));
         toast.Width = PopupStyles.NoticeWidth;
         return Fit(toast);
+    }
+
+    internal static PDButton SampleSnooze() => PopupStyles.SnoozeButton(_ => { }, (_, _) => { });
+
+    internal static FrameworkElement UpdateNotices()
+    {
+        var app = new KitApp
+        {
+            Name = "Agents Monitor", Slug = KitParts.Slug, Version = "1.0", DataFolder = "",
+            Repo = new(KitParts.Repository), UpdateFeed = new("https://example.invalid/appcast.xml"),
+            UpdateKey = "sample",
+        };
+        var store = new KitStore(null);
+        store.Set("updates.offeredVersion", "1.1.0.0");
+        store.Set("updates.offeredVersionText", "1.1.0");
+        using var updater = new Updater(app, store, new(() => null, _ => Task.CompletedTask, () => { }, run => run(), () => TimeSpan.Zero));
+        updater.CheckAutomatically = true;
+        updater.PopUp = UpdatePopUp.Weekly;
+        return Fit(Settings("General", new PDPane(UpdateSettings.Group(updater))));
     }
 
     internal static FrameworkElement AlertStyles() => Draw((shell, now) =>

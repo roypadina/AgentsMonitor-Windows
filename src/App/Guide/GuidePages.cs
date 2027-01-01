@@ -9,7 +9,7 @@ internal static class GuidePages
     public static readonly IReadOnlyList<GuidePage> Tour =
     [
         Page("menu-bar", "Agents Monitor lives in the tray",
-            "The tray icon shows one coloured mark per account: green with room, orange from the warning level, red at the limit. The number is one account’s usage, by default the one with the most room. Click to open the panel. Press Ctrl+R in the panel to refresh.",
+            "The tray icon shows one coloured mark per account: green with room, orange from the tray’s warning level, red at the limit. By default the number, if shown, is for the account with most room. Click for the panel, where Ctrl+R refreshes.",
             "The tray icon with a number above three coloured marks, and the panel open beside it.", GuideSamples.TrayAndPanel),
         Page("popover", "Every limit at a glance",
             "Each account is a card with small bars for its 5h, 7d and per-model limits and the reset time under each: orange from the warning level, red at the limit. An account that needs you shows why in place of its bars.",
@@ -21,19 +21,20 @@ internal static class GuidePages
             "At 80% and again at 95%, you get a notification and a toast with sound, or an ntfy push to your phone. Change both levels in Settings › Alerts, and pick Windows alerts or ntfy alerts per account. Several toasts at once arrive as one group.",
             "A group of two alerts: a critical one open, a warning below it.", GuideSamples.Alerts),
         Page("alert-style", "Choose how alerts look",
-            "A limit alert starts as a Meter: the % used on a bar, the limit and when it resets. Settings › Alert Style picks a style for warnings and one for critical alerts, with Preview and Restore Defaults. Point at a toast to keep it. Click a single toast to close it, or use Dismiss All for a group.",
-            "A warning Meter and a critical Meter beside Settings › Alert Style.", GuideSamples.AlertStyles),
+            "Settings › Alert Style picks how warnings and critical alerts look. Point at an alert to keep it open, drag it to move it, or choose Snooze to see it later if the limit still applies. Copy for Agent is beside Snooze.",
+            "A warning Meter and a critical Meter beside Settings › Alert Style.", GuideSamples.AlertStyles) with
+            { Updated = "NEXT", Changed = "Drag alerts to move them, or choose Snooze." },
         Page("accounts", "Your accounts are found for you",
-            "Claude Code and Codex logins on this PC are added by themselves. In Settings › Accounts, + › Claude Account… lists your other Claude Code profiles. Rename an account, or choose where it shows with Show in.",
+            "Claude Code and Codex logins on this PC are added by themselves. In Settings › Accounts, + › “Claude Account…” lists your other Claude Code profiles. Rename an account, or choose where it shows with Show in.",
             "The accounts list in Settings with one account selected and its Show in setting.", GuideSamples.Accounts),
         Page("account-file", "Take your account list with you",
-            "In Settings › Accounts, choose Export… and copy the file to the other computer. There, choose Import from File… and review the changes. Sign in there as needed. Agents Monitor and AgentsSessionHopper use separate files.",
+            "In Settings › Accounts, choose “Export…” and copy the file to the other computer. There, choose Import from File…, review the changes and sign in as needed. Agents Monitor and AgentsSessionHopper use separate files.",
             "An import preview showing a new Claude account and an account that stays.", GuideSamples.AccountFilePreview),
         Page("api-spend", "Watch API spend too",
             "Settings › OpenRouter tracks your OpenRouter keys and balance, with spend alerts; Settings › Anthropic API your Console keys. Click a section or a key to open it. Settings › API Keys picks which keys show, also for new ones.",
             "OpenRouter balance and key spend, with the Anthropic API section collapsed to its total.", GuideSamples.ApiSpend),
         Page("menu", "Right-click for the rest",
-            "Right-click the tray icon for Check for Updates, Settings, About Agents Monitor, Report a Bug, Request a Feature and the Agents Monitor Guide. The guide is also in Settings › General and in About.",
+            "Right-click the tray icon to check for or install updates, open Settings, or find this guide. Choose when to hear about updates in Settings › General.",
             "The tray icon’s right-click menu.", GuideSamples.Menu)
     ];
 
@@ -41,8 +42,15 @@ internal static class GuidePages
     [
         new()
         {
+            Id = "update-notices", Introduced = "NEXT", Title = "Updates and alerts on your terms",
+            Text = "Choose when to hear about new versions in Settings › General. Drag alerts to move them or choose Snooze to see them later if they still apply.",
+            Picture = "The Updates settings with Once a week selected and an update ready.",
+            Art = GuideSamples.UpdateNotices, ShowInGuide = "alert-style",
+        },
+        new()
+        {
             Id = "copy-for-agent", Introduced = "NEXT", Title = "Copy for Agent",
-            Text = "Click Copy for Agent, then paste into an agent session you already have open. It holds the alert and how the agent can read more. Copying changes nothing. In a group, open the row first.",
+            Text = "Click Copy for Agent, then paste into an agent session you already have open. The prompt holds the alert and how the agent can read more, and copying changes nothing. In a group, open the row first.",
             Picture = "A warning Meter with the Copy for Agent button.",
             Art = GuideSamples.CopyForAgent, ShowInGuide = "alert-style",
         }

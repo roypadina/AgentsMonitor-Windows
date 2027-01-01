@@ -4,9 +4,12 @@ internal sealed class PopupQueue(TimeProvider clock)
 {
     internal sealed class Entry(Alert alert, PopupStyle style, bool sound = false, Action<bool>? completed = null)
     {
-        public Alert Alert { get; } = alert;
-        public PopupStyle Style { get; } = style;
-        public bool Sound { get; } = sound;
+        private (Alert Original, DateTimeOffset SnoozedAt)? reminder;
+        public Guid Id { get; } = Guid.NewGuid();
+        public Alert Alert { get; private set; } = alert;
+        public PopupStyle Style { get; private set; } = style;
+        public bool Sound { get; private set; } = sound;
+        public bool IsReminder => reminder is not null;
         public DateTimeOffset? ShownAt { get; set; }
         public DateTimeOffset Deadline { get; set; }
 
@@ -14,7 +17,31 @@ internal sealed class PopupQueue(TimeProvider clock)
         {
             var notify = completed;
             completed = null;
+            if (shown) reminder = null;
             notify?.Invoke(shown);
+        }
+
+        public void BeginReminder(DateTimeOffset snoozedAt)
+        {
+            reminder = (Alert, snoozedAt);
+            Sound = false;
+            ShownAt = null;  // Copy for Agent describes the numbers at this showing.
+        }
+
+        public void AwaitPresentation(Action retry) => completed = shown => { if (!shown) retry(); };
+
+        public bool RefreshReminder(Func<Alert, DateTimeOffset, Alert?> current, Func<Alert, PopupStyle> style)
+        {
+            if (reminder is not { } saved) return true;
+            if (current(saved.Original, saved.SnoozedAt) is not { } fresh)
+            {
+                reminder = null;
+                completed = null;
+                return false;
+            }
+            Alert = fresh;
+            Style = style(fresh);
+            return true;
         }
     }
 
@@ -51,8 +78,20 @@ internal sealed class PopupQueue(TimeProvider clock)
         Previewed = entry;
     }
 
-    public Shown? Target(Shown? current, bool held) =>
-        Target(Previewed is { } sample ? [sample] : items, current, held && Previewed is null);
+    public Shown? Target(Shown? current, bool held, Func<Entry, bool>? prepare = null)
+    {
+        if (Previewed is { } sample) return new(sample);
+        var target = Target(items, current, held);
+        if (prepare is null) return target;
+        while (target?.Single is { } single && !prepare(single))
+        {
+            items.Remove(single);
+            target = Target(items, current, held);
+        }
+        if (target == Shown.Block && items.RemoveAll(item => !prepare(item)) != 0)
+            return Target(items, current, held);
+        return target;
+    }
 
     internal static Shown? Target(IReadOnlyList<Entry> entries, Shown? current, bool held)
     {
@@ -82,7 +121,8 @@ internal sealed class PopupQueue(TimeProvider clock)
         List<AlertCase> result = [];
         for (var i = 0; i < sounds.Count;)
         {
-            var batch = sounds[i].Where(items.Contains).ToArray();
+            // A reminder can rejoin with the original entry still referenced by an unplayed batch.
+            var batch = sounds[i].Where(item => item.Sound && items.Contains(item)).ToArray();
             if (batch.Length > 0 && showing.Single is { } single && !batch.Contains(single))
             {
                 i++;
@@ -99,6 +139,14 @@ internal sealed class PopupQueue(TimeProvider clock)
     {
         if (items.Remove(entry)) entry.Complete(shown: false);
         if (Previewed == entry) Previewed = null;
+    }
+
+    public bool Snooze(Entry entry)
+    {
+        if (!items.Remove(entry)) return false;
+        // It was answered here. Its first delivery may go silently into Windows' notification centre.
+        entry.Complete(shown: true);
+        return true;
     }
 
     public void DismissBlock()

@@ -123,6 +123,13 @@ public sealed record SpendRule
     public SpendUnit Unit { get; init; } = SpendUnit.Usd;
     public double Threshold { get; init; } = 10;
     public AlertLevel Level { get; init; } = AlertLevel.Warning;
+
+    internal DateTimeOffset? WindowStart(OpenRouterKeyUsage? key, DateTimeOffset now) => Kind switch
+    {
+        SpendRuleKind.Spend when !Window.IsRolling() => Window.Start(now),
+        SpendRuleKind.CapRemaining => OpenRouter.UtcWindowStart(key?.LimitReset ?? key?.Budget?.ResetInterval, now),
+        _ => null,
+    };
     public string Summary(Func<string, string> names)
     {
         var who = Scope switch

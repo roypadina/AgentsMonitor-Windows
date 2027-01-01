@@ -11,6 +11,7 @@ namespace AgentsMonitor.App;
 internal sealed class KitParts : IDisposable
 {
     public const string Slug = "agentsmonitor-windows", Repository = "https://github.com/roypadina/AgentsMonitor-Windows";
+    public static readonly Uri ChangelogAddress = new(Repository + "/blob/main/CHANGELOG.md");
     public const string SupporterNote = "Tipped on Ko-fi? Add your Ko-fi name and your request goes to the front of my queue.";
     // The version alone tells two releases apart; the relay wants a number beside it.
     private const int Build = 1;
@@ -36,7 +37,8 @@ internal sealed class KitParts : IDisposable
         updateWindow = new(Updater);
         Usage = new(App, store, Build, () => Updater.ForUsageData, KitApps.UninstallKeys,
             appSettings: () => AgentsMonitor.UsageFacts.Settings(shell.Store, shell.StartsWithWindows));
-        Guide = new(App, store, new(GuidePages.Tour, GuidePages.News, () => WelcomeWindow.IsShowing || shell.ShowsWindow));
+        Guide = new(App, store, new(GuidePages.Tour, GuidePages.News, () => WelcomeWindow.IsShowing || shell.ShowsWindow,
+            ChangelogAddress, ReadChangelog()));
         Guide.OpenedByUser += news => Usage.Count(news ? UsageCounter.WhatsNewOpened : UsageCounter.GuideOpened);
         Cards = new(App, store, Usage, new("https://ko-fi.com/roypadina"), Build, () => AgentsMonitor.UsageFacts.Diagnostics(shell.Store),
             supporterNote: SupporterNote);
@@ -130,6 +132,12 @@ internal sealed class KitParts : IDisposable
     private void SendUsage() => _ = Usage.SendIfDueAsync(shell.Clock.GetUtcNow(), store.Date(InstalledKey));
 
     private static DateTimeOffset? ProgramDate() => Environment.ProcessPath is { } program ? File.GetLastWriteTimeUtc(program) : null;
+
+    internal static string ReadChangelog()
+    {
+        using var reader = new StreamReader(typeof(KitParts).Assembly.GetManifestResourceStream("AgentsMonitor.Changelog.md")!);
+        return reader.ReadToEnd();
+    }
 
     private static TimeSpan Unused() => DesktopQuiet.Read().IdleSeconds is var seconds && double.IsFinite(seconds) ? TimeSpan.FromSeconds(seconds) : TimeSpan.Zero;
 

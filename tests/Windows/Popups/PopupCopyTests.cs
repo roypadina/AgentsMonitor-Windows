@@ -16,7 +16,7 @@ public sealed class PopupCopyTests
     [InlineData("Capsule")]
     [InlineData("Hairline")]
     [InlineData("Island")]
-    public Task CopyKeepsTheAlertAndTheCardStillCloses(string look) => WpfHost.Run(async () =>
+    public Task ActionsKeepTheAlertAndTheCardStillCloses(string look) => WpfHost.Run(async () =>
     {
         var style = Enum.Parse<PopupStyle>(look);
         var now = DateTimeOffset.UnixEpoch;
@@ -44,6 +44,9 @@ public sealed class PopupCopyTests
         PDPopup? popup = null;
         PDPopupCloseReason? closed = null;
         FrameworkElement? view = null;
+        IEnumerable<PDMenuEntry?>? menu = null;
+        var durations = new List<TimeSpan>();
+        var snooze = PopupStyles.SnoozeButton(durations.Add, (_, entries) => menu = entries);
 
         // Use the kit's picture layout so the real popup view and click handling can be
         // exercised without depending on Windows' notification settings.
@@ -52,7 +55,7 @@ public sealed class PopupCopyTests
         offscreen.SetValue(null, (new Rect(0, 0, 1200, 900), place));
         try
         {
-            popup = PDPopup.Show(PopupStyles.Single(alert, style, now, copy), closed: reason => closed = reason);
+            popup = PDPopup.Show(PopupStyles.Single(alert, style, now, copy, snooze), closed: reason => closed = reason);
             await WpfHost.Settle();
             Assert.NotNull(view);
             using var source = Host(view);
@@ -60,6 +63,14 @@ public sealed class PopupCopyTests
 
             var button = Assert.Single(Buttons(view), button => Name(button) == "Copy for Agent");
             Assert.Equal(style != PopupStyle.Capsule, button.IsVisible);  // a closed Capsule keeps it for when it opens
+            Assert.Same(snooze, Assert.Single(Buttons(view), button => Name(button) == "Snooze"));
+            Assert.Equal(button.IsVisible, snooze.IsVisible);
+            Press(snooze);
+            Assert.NotNull(menu);
+            Assert.Equal(["15 minutes", "1 hour", "4 hours"], menu.Select(item => item!.Title));
+            foreach (var option in menu) option!.Run!();
+            Assert.Equal([TimeSpan.FromMinutes(15), TimeSpan.FromHours(1), TimeSpan.FromHours(4)], durations);
+            Assert.Null(closed);
             Assert.Equal("Copy a prompt for an agent session that is already running", AutomationProperties.GetHelpText(button));
             Assert.Equal(0, reads);
             clock.Set(now.AddDays(1));
@@ -85,7 +96,7 @@ public sealed class PopupCopyTests
     });
 
     [Fact]
-    public Task OnlyAnOpenGroupRowOffersCopyAndSamplesHaveNoAction() => WpfHost.Run(async () =>
+    public Task OnlyAnOpenGroupRowOffersCopyAndSnoozeAndSamplesHaveNoAction() => WpfHost.Run(async () =>
     {
         var at = DateTimeOffset.UnixEpoch;
         var clock = new TestClock(at);
@@ -94,20 +105,28 @@ public sealed class PopupCopyTests
         var first = Alert() with { Title = "First" };
         var second = Alert() with { Title = "Second" };
         int dismissed = 0;
+        var snoozeFirst = GuideSamples.SampleSnooze();
+        var snoozeSecond = GuideSamples.SampleSnooze();
         var group = PDPopupGroup.MakeContent("", [
-            PopupStyles.Row(first, at, false, () => dismissed++, Offer(first)),
-            PopupStyles.Row(second, at, false, () => dismissed++, Offer(second))
+            PopupStyles.Row(first, at, false, () => dismissed++, Offer(first), snoozeFirst),
+            PopupStyles.Row(second, at, false, () => dismissed++, Offer(second), snoozeSecond)
         ], words: PopupStyles.BlockWords);
         using var source = Host(group);
         await WpfHost.Settle();
 
         Assert.Empty(VisibleCopies(group));
+        Assert.False(snoozeFirst.IsVisible);
+        Assert.False(snoozeSecond.IsVisible);
         Press(Buttons(group).Single(b => Name(b).StartsWith("Show details for First.", StringComparison.Ordinal)));
+        Assert.True(snoozeFirst.IsVisible);
+        Assert.False(snoozeSecond.IsVisible);
         Press(Assert.Single(VisibleCopies(group)));
         Assert.Equal(["First"], clipboard);
         Assert.Equal(0, dismissed);
         Assert.Equal(2, Buttons(group).Count(b => Name(b).StartsWith("Dismiss ", StringComparison.Ordinal) && Name(b) != "Dismiss All"));
         Press(Buttons(group).Single(b => Name(b).StartsWith("Show details for Second.", StringComparison.Ordinal)));
+        Assert.False(snoozeFirst.IsVisible);
+        Assert.True(snoozeSecond.IsVisible);
         Press(Assert.Single(VisibleCopies(group)));
         Assert.Equal(["First", "Second"], clipboard);
 
@@ -117,7 +136,7 @@ public sealed class PopupCopyTests
             Assert.Null(Offer(sample));
             foreach (var style in Enum.GetValues<PopupStyle>())
                 Assert.DoesNotContain(Buttons(PDPopup.MakeContent(PopupStyles.Single(sample, style, at, Offer(sample)))),
-                    button => Name(button) == "Copy for Agent");
+                    button => Name(button) is "Copy for Agent" or "Snooze");
             Assert.DoesNotContain(Buttons(PDPopupGroup.MakeContent("", [PopupStyles.Row(sample, at, true, copy: Offer(sample))])),
                 button => Name(button) == "Copy for Agent");
         }
