@@ -30,4 +30,4 @@ pin `external/AgentsMonitor` has passed one. States: `to do`, `done` and the com
 | Settings say when the pop-up about a new version comes (when it is out, once a week, never); a found version always shows in the menu and Settings, with the changes of every missed version; pop-ups can be moved and snoozed | `aacc1dc`, `9a96cd2`, `300c860` | 2026-12-31 | done `0b77bc1` |
 | Version number, release texts and an older changelog cleaned up for 1.27.0 | `7c36345`, `3b88208`, `be208aa` | 2026-12-31 | not for Windows: the Mac app's own |
 | Copy for Agent: a button on pop-up alerts that copies a prompt about the alert, for an agent session that is already running | `3194b58` | 2027-01-01 | done `86a0e5b` |
-| Notification History: every alert with what happened to it, and its buttons | `de3bd83`, `0755f8a`, `dc56a76`, `0ccd5cb` | 2027-01-01 | to do |
+| Notification History: every alert with what happened to it, and its buttons | `de3bd83`, `0755f8a`, `dc56a76`, `0ccd5cb` | 2027-01-01 | done `f77ddc5` |
