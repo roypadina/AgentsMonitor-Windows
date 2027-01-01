@@ -27,6 +27,6 @@ pin `external/AgentsMonitor` has passed one. States: `to do`, `done` and the com
 | The anonymous usage data also says how new keys start and whether commands may change protected settings | `aae7425` | 2026-12-30 | to do |
 | Tests of the test round | `f8ddbea`, `74acdba`, `bff6df0` | 2026-12-30 | not for Windows: tests of the Mac app's own code |
 | Version number, release texts and the README of 1.26.0 | `aae7425`, `86e3070` | 2026-12-30 | not for Windows: the Mac app's own |
-| Settings say when the pop-up about a new version comes (when it is out, once a week, never); a found version always shows in the menu and Settings, with the changes of every missed version; pop-ups can be moved and snoozed | `aacc1dc`, `9a96cd2`, `300c860` | 2026-12-31 | to do |
+| Settings say when the pop-up about a new version comes (when it is out, once a week, never); a found version always shows in the menu and Settings, with the changes of every missed version; pop-ups can be moved and snoozed | `aacc1dc`, `9a96cd2`, `300c860` | 2026-12-31 | done `0b77bc1` |
 | Version number, release texts and an older changelog cleaned up for 1.27.0 | `7c36345`, `3b88208`, `be208aa` | 2026-12-31 | not for Windows: the Mac app's own |
 | Copy for Agent: a button on pop-up alerts that copies a prompt about the alert, for an agent session that is already running | `3194b58` | 2027-01-01 | done `86a0e5b` |

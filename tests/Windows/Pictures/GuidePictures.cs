@@ -40,7 +40,7 @@ public sealed class GuidePictures
         for (var i = 0; i < pages.Count; i++)
             labels.SetValue(Activator.CreateInstance(labels.GetType().GetElementType()!, Any, null, [null, null], null), i);
         return (FrameworkElement)Activator.CreateInstance(kit.GetType("PadinaKit.GuideView", throwOnError: true)!, Any, null,
-            ["Agents Monitor", pages, labels, pages.ToList().FindIndex(p => p.Id == id), false, (Action)(() => { }), (Action<string>)(_ => { })], null)!;
+            ["Agents Monitor", pages, labels, pages.ToList().FindIndex(p => p.Id == id), false, (Action)(() => { }), (Action<string>)(_ => { }), null], null)!;
     }
 
     private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
