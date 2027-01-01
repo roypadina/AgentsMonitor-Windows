@@ -13,6 +13,8 @@ internal static class UserPath
 
     private static string Bin => Path.Combine(AppContext.BaseDirectory, "bin");
 
+    internal static string CommandPath => Path.Combine(Bin, Command);
+
     internal static void Register(AppHome home) => Register(home, Bin, null);
 
     internal static void Register(AppHome home, string bin, RegistryKey? root)

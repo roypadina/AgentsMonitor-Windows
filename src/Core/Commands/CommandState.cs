@@ -93,11 +93,14 @@ internal sealed class CommandState(JsonObject document)
         return relative.Contains('@') ? "(folder hidden)" : "~/" + relative;
     }
 
-    public static string PrivateAccount(JsonObject account)
-    {
-        string name = Json.Str(account, "name") ?? "";
-        return name.Contains('@') ? $"{ProviderLabel(account)} {Id(account)[..8]}" : name;
-    }
+    public static string PrivateAccount(JsonObject account) =>
+        PrivateAccount(Json.Str(account, "name") ?? "", ProviderLabel(account), Id(account));
+
+    internal static string PrivateAccount(string name, Provider? provider, Guid id) =>
+        PrivateAccount(name, provider?.DisplayName() ?? "Account", Json.Id(id));
+
+    private static string PrivateAccount(string name, string provider, string id) =>
+        name.Contains('@') ? $"{provider} {id[..8]}" : name;
 
     public static bool NeedsUser(JsonObject profile) => Json.Str(profile, "state") is "signed-out" or "refused" or "needs-sign-in";
 

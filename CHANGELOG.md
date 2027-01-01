@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Copy for Agent** on pop-up alerts copies the alert and read-only commands for an agent session you already have open.
+
 ### Fixed
 
 - Saving a spend alert keeps changes a command made to parts you left alone. The alert type, unit and amount stay together.

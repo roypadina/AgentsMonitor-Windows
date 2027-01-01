@@ -31,17 +31,26 @@ public sealed class GuideTests
             Assert.Null(page.Updated);
             Assert.Null(page.Changed);
         });
-        Assert.Empty(GuidePages.News);
+
     }
 
     [Fact]
-    public Task TourArtDrawsTwiceWithoutRequestsOrFiles() => WpfHost.Run(async () =>
+    public void NewsIncludesCopyForAgent()
+    {
+        Assert.InRange(GuidePages.News.Count, 1, 12);
+        var page = Assert.Single(GuidePages.News, page => page.Id == "copy-for-agent");
+        Assert.Equal("NEXT", page.Introduced);
+        Assert.Contains(GuidePages.Tour, tour => tour.Id == page.ShowInGuide);
+    }
+
+    [Fact]
+    public Task GuideArtDrawsTwiceWithoutRequestsOrFiles() => WpfHost.Run(async () =>
     {
         using var requests = new Requests();
         var folders = SampleFolders();
         try
         {
-            foreach (var page in GuidePages.Tour)
+            foreach (var page in GuidePages.Tour.Concat(GuidePages.News))
             {
                 PDLook.Use(false);
                 var light = page.Art();

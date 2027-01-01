@@ -7,6 +7,7 @@ internal sealed class PopupQueue(TimeProvider clock)
         public Alert Alert { get; } = alert;
         public PopupStyle Style { get; } = style;
         public bool Sound { get; } = sound;
+        public DateTimeOffset? ShownAt { get; set; }
         public DateTimeOffset Deadline { get; set; }
 
         public void Complete(bool shown)

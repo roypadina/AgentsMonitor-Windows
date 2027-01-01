@@ -44,7 +44,7 @@ public sealed class PopupPictures
             WpfHost.Save(name, () => new Border
             {
                 Padding = new Thickness(16),
-                Child = PDPopupGroup.MakeContent("", entries.Select(e => PopupStyles.Row(e.Alert, now, e.Id == expanded)),
+                Child = PDPopupGroup.MakeContent("", entries.Select(e => PopupStyles.Row(e.Alert, now, e.Id == expanded, copy: () => { })),
                     count => PopupStyles.Count(count, level), PopupStyles.BlockWords),
             }, PopupStyles.NoticeWidth + 32);
             return;
@@ -53,12 +53,12 @@ public sealed class PopupPictures
         var alert = Scenes.Alert(alerts[0]);
         var style = AgentsMonitor.Names.Parse<PopupStyle>(picture.GetProperty("style").GetString()!)!.Value;
         if (style == PopupStyle.Meter)
-            WpfHost.Save(name, () => PDPopup.MakeContent(PopupStyles.Single(alert, style, now)), PopupStyles.NoticeWidth);
+            WpfHost.Save(name, () => PDPopup.MakeContent(PopupStyles.Single(alert, style, now, () => { })), PopupStyles.NoticeWidth);
         else
             WpfHost.Save(name, () => new Border
             {
                 Padding = new Thickness(24, 0, 24, 0), VerticalAlignment = VerticalAlignment.Top,
-                Child = PDPopup.MakeContent(PopupStyles.Single(alert, style, now), expanded: hasOpen),
+                Child = PDPopup.MakeContent(PopupStyles.Single(alert, style, now, () => { }), expanded: hasOpen),
             }, PopupStyles.NoticeWidth + 48, style == PopupStyle.Capsule ? 359 : 369);
     });
 
@@ -75,7 +75,7 @@ public sealed class PopupPictures
             "Workshop — Overnight indexing and document processing for the spring catalogue and its archive", "85% used",
             AlertLevel.Warning, new(85, 80, now.AddHours(2)));
         var style = AgentsMonitor.Names.Parse<PopupStyle>(look)!.Value;
-        WpfHost.Save($"popup-long-{look}", () => PDPopup.MakeContent(PopupStyles.Single(alert, style, now)), PopupStyles.NoticeWidth);
+        WpfHost.Save($"popup-long-{look}", () => PDPopup.MakeContent(PopupStyles.Single(alert, style, now, () => { })), PopupStyles.NoticeWidth);
     });
 
     [Fact]

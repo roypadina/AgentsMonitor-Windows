@@ -8,12 +8,16 @@ namespace AgentsMonitor.Tests;
 
 public sealed class GuidePictures
 {
-    public static TheoryData<string> Ids => new(GuidePages.Tour.Select(page => page.Id));
+    public static TheoryData<string> Ids => new(GuidePages.Tour.Concat(GuidePages.News).Select(page => page.Id));
 
     /// <summary>The whole page as the user sees it: the text has to fit too.</summary>
     [Theory]
     [MemberData(nameof(Ids))]
-    public Task Page(string id) => WpfHost.Run(() => WpfHost.Save("guide-" + id, () => View(GuidePages.Tour, id), 560, 560));
+    public Task Page(string id) => WpfHost.Run(() =>
+    {
+        var pages = GuidePages.News.Any(page => page.Id == id) ? GuidePages.News : GuidePages.Tour;
+        WpfHost.Save("guide-" + id, () => View(pages, id), 560, 560);
+    });
 
     [Fact]
     public Task Welcome() => WpfHost.Run(() =>

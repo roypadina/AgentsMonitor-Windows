@@ -32,31 +32,36 @@ internal static class PopupStyles
         _ => throw new ArgumentOutOfRangeException(nameof(style)),
     };
 
-    public static PDPopupContent Single(Alert alert, PopupStyle chosen, DateTimeOffset now)
+    public static PDPopupContent Single(Alert alert, PopupStyle chosen, DateTimeOffset now, Action? copy = null)
     {
         var content = alert.Popup(now);
         var style = alert.Style(chosen);
+        var button = copy is null ? null : PopupCopy.Button(copy);
         return new(new PDSign(content.Role, content.Glyph, 44), content.Title)
         {
             Look = Look(style),
             Role = content.Role,
             Pill = content.Pill(),
             Text = content.NoticeText,
-            Body = style == PopupStyle.Meter ? Meter(content.Title, content.Gauge!, content.Role) : null,
+            Body = style == PopupStyle.Meter ? Meter(content.Title, content.Gauge!, content.Role, button) : null,
+            // Not among the Buttons: with one of those a click on the card no longer closes it. A Capsule shows it when open.
+            Line = style == PopupStyle.Meter ? null : button?.Margin(0, 6),
             Clicked = () => { },
         };
     }
 
-    public static PDPopupGroupRow Row(Alert alert, DateTimeOffset now, bool expanded, Action? closed = null)
+    public static PDPopupGroupRow Row(Alert alert, DateTimeOffset now, bool expanded, Action? closed = null, Action? copy = null)
     {
         var content = alert.Popup(now);
         var gauge = content.Gauge;
+        var details = gauge is null ? null : Details(gauge, content.Role);
+        if (copy is not null) details = V(7, details, PopupCopy.Button(copy));
         return new(content.Pill(), content.Title, gauge is null ? content.Meta : "", expanded || alert.Case == AlertCase.Critical)
         {
             // Without a gauge the whole line is the title's; what happened shows when the row opens.
             Side = gauge is null ? new Border() : H(8, Bar(gauge, content.Role, scale: false), Text(gauge.ShortValue, PDFont.BodyStrong)),
             OpenSide = gauge is null ? null : Text(gauge.ShortValue, PDFont.BodyStrong),
-            Body = gauge is null ? null : Details(gauge, content.Role),
+            Body = details,
             Closed = closed,
         };
     }
@@ -67,7 +72,7 @@ internal static class PopupStyles
     public static PDPill Count(int count, AlertCase level) =>
         new(count == 1 ? "1 alert" : $"{count} alerts", level.Glyph(), level.Role(), filled: true);
 
-    private static FrameworkElement Meter(string title, PopupGauge gauge, PDRole role)
+    private static FrameworkElement Meter(string title, PopupGauge gauge, PDRole role, PDButton? copy)
     {
         // The value and its unit stay together; the name wraps in the space they leave.
         var value = new TextBlock { VerticalAlignment = VerticalAlignment.Bottom };
@@ -80,7 +85,7 @@ internal static class PopupStyles
         var name = Said(title, PDFont.Headline, wrap: true);
         name.TextTrimming = TextTrimming.None;
         name.VerticalAlignment = VerticalAlignment.Bottom;
-        return V(5, Fill(name.Margin(0, 0, 8, 3), right: value), Details(gauge, role));
+        return V(5, Fill(name.Margin(0, 0, 8, 3), right: value), Details(gauge, role), copy?.Margin(0, 6));
     }
 
     private static FrameworkElement Details(PopupGauge gauge, PDRole role) =>

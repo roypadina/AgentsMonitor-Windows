@@ -28,6 +28,7 @@ The uninstaller asks whether to delete your settings and history too.
 - Account cards show limits, reset times, pace and usage history. Claude cards also show extra usage when the provider reports it.
 - OpenRouter shows per-key spend, caps and credit balance when available. Anthropic shows organization API spend by key. Settings lets you group keys from both into custom totals. In Settings → API Keys, **New keys start with** sets where later keys show and whether they count in the Total.
 - Limit and spend alerts can use Windows notifications, on-screen pop-ups with sound, or optional [ntfy](https://ntfy.sh) pushes.
+- Use **Copy for Agent** on an alert pop-up to paste the alert and read-only commands into an agent session you already have open.
 - Settings lets you choose which accounts appear in the tray and panel, change their order, and set **Start with Windows**. In the panel, use **Ctrl+R** to refresh, **Ctrl+,** for Settings, or **Ctrl+Q** to quit.
 - The Welcome Guide helps you get started. Open **Agents Monitor Guide** in Settings for a tour or use **About** to report a bug or request a feature.
 

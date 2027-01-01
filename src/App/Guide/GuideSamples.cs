@@ -65,11 +65,19 @@ internal static class GuideSamples
     {
         var now = TimeProvider.System.GetUtcNow();
         var group = PDPopupGroup.MakeContent("", [
-            PopupStyles.Row(Alert(critical: true, now), now, expanded: true),
-            PopupStyles.Row(Alert(critical: false, now), now, expanded: false)
+            PopupStyles.Row(Alert(critical: true, now), now, expanded: true, copy: () => { }),
+            PopupStyles.Row(Alert(critical: false, now), now, expanded: false, copy: () => { })
         ], count => PopupStyles.Count(count, AlertCase.Critical), PopupStyles.BlockWords);
         group.Width = PopupStyles.NoticeWidth;
         return Fit(group);
+    }
+
+    internal static FrameworkElement CopyForAgent()
+    {
+        var now = TimeProvider.System.GetUtcNow();
+        var toast = PDPopup.MakeContent(PopupStyles.Single(Alert(critical: false, now), PopupStyle.Meter, now, () => { }));
+        toast.Width = PopupStyles.NoticeWidth;
+        return Fit(toast);
     }
 
     internal static FrameworkElement AlertStyles() => Draw((shell, now) =>

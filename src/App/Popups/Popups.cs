@@ -122,7 +122,7 @@ internal sealed class Popups(AppStore store, Shell shell)
                 showing = target;
                 if (target.Single is { } item)
                 {
-                    var content = PopupStyles.Single(item.Alert, item.Style, shell.Clock.GetUtcNow());
+                    var content = PopupStyles.Single(item.Alert, item.Style, shell.Clock.GetUtcNow(), OfferCopy(item));
                     Observe((FrameworkElement?)content.Body ?? content.Sign);
                     single = PDPopup.Show(content, queue.Seconds(target), reason => Closed(target, reason));
                 }
@@ -186,7 +186,11 @@ internal sealed class Popups(AppStore store, Shell shell)
             queue.Dismiss(item);
             grouped.Remove(item);
             RequestUpdate();
-        });
+        }, OfferCopy(item));
+
+    private Action? OfferCopy(PopupQueue.Entry item) =>
+        PopupCopy.Offer(item.Alert, item.ShownAt ??= shell.Clock.GetUtcNow(), shell.Clock,
+            (alert, at, now) => store.CopyAlertPrompt(alert, at, now, UserPath.CommandPath), Clipboard.SetText);
 
     private PDPill Count(int count)
     {

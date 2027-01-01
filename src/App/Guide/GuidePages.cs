@@ -37,8 +37,16 @@ internal static class GuidePages
             "The tray icon’s right-click menu.", GuideSamples.Menu)
     ];
 
-    // What's New starts with the second public Windows version.
-    public static readonly IReadOnlyList<GuidePage> News = [];
+    public static readonly IReadOnlyList<GuidePage> News =
+    [
+        new()
+        {
+            Id = "copy-for-agent", Introduced = "NEXT", Title = "Copy for Agent",
+            Text = "Click Copy for Agent, then paste into an agent session you already have open. It holds the alert and how the agent can read more. Copying changes nothing. In a group, open the row first.",
+            Picture = "A warning Meter with the Copy for Agent button.",
+            Art = GuideSamples.CopyForAgent, ShowInGuide = "alert-style",
+        }
+    ];
 
     private static GuidePage Page(string id, string title, string text, string picture, Func<FrameworkElement> art) =>
         new() { Id = id, Introduced = "1.0", Title = title, Text = text, Picture = picture, Art = art };
