@@ -38,6 +38,7 @@ internal sealed class StatusTray : IDisposable
         .. shell.Kit.Cards.Entries() is { Count: > 0 } answers ? (PDMenuEntry?[])[.. answers.Select(entry => AfterLoad(shell, entry)), null] : [],
         AfterLoad(shell, UpdateMenu.Entry(shell.Kit.Updater)),
         null,
+        new(NotificationHistory.Title, shell.OpenNotificationHistory),
         new("Settings…", () => shell.OpenSettings(), "Ctrl+,"),
         new("About Agents Monitor", shell.About),
         new("Report a Bug…", shell.ReportBug),

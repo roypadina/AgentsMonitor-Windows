@@ -2,10 +2,12 @@ namespace AgentsMonitor.App;
 
 internal sealed class PopupQueue(TimeProvider clock)
 {
-    internal sealed class Entry(Alert alert, PopupStyle style, bool sound = false, Action<bool>? completed = null)
+    internal sealed class Entry(Alert alert, PopupStyle style, bool sound = false, Action<bool>? completed = null,
+        MonitorNotices.AlertNotice? notice = null)
     {
         private (Alert Original, DateTimeOffset SnoozedAt)? reminder;
-        public Guid Id { get; } = Guid.NewGuid();
+        public Guid Id { get; } = notice?.Id ?? Guid.NewGuid();
+        public MonitorNotices.AlertNotice? Notice => notice;
         public Alert Alert { get; private set; } = alert;
         public PopupStyle Style { get; private set; } = style;
         public bool Sound { get; private set; } = sound;
@@ -17,7 +19,11 @@ internal sealed class PopupQueue(TimeProvider clock)
         {
             var notify = completed;
             completed = null;
-            if (shown) reminder = null;
+            if (shown)
+            {
+                if (notify is not null) notice?.Show(Alert, ShownAt);
+                reminder = null;
+            }
             notify?.Invoke(shown);
         }
 
@@ -37,6 +43,7 @@ internal sealed class PopupQueue(TimeProvider clock)
             {
                 reminder = null;
                 completed = null;
+                notice?.Finish(PopupEnd.Over);
                 return false;
             }
             Alert = fresh;
@@ -135,9 +142,13 @@ internal sealed class PopupQueue(TimeProvider clock)
         return [.. result];
     }
 
-    public void Dismiss(Entry entry)
+    public void Dismiss(Entry entry, PopupEnd? reason = null)
     {
-        if (items.Remove(entry)) entry.Complete(shown: false);
+        if (items.Remove(entry))
+        {
+            if (reason is { } end) entry.Notice?.Finish(end);
+            entry.Complete(shown: false);
+        }
         if (Previewed == entry) Previewed = null;
     }
 
@@ -149,17 +160,25 @@ internal sealed class PopupQueue(TimeProvider clock)
         return true;
     }
 
-    public void DismissBlock()
+    public void DismissBlock(PopupEnd? reason = null)
     {
-        foreach (var item in items) item.Complete(shown: false);
+        foreach (var item in items)
+        {
+            if (reason is { } end) item.Notice?.Finish(end);
+            item.Complete(shown: false);
+        }
         items.Clear();
         sounds.Clear();
     }
 
-    public void Clear()
+    public void Clear(PopupEnd? reason = null)
     {
-        DismissBlock();
-        foreach (var item in pending) item.Complete(shown: false);
+        DismissBlock(reason);
+        foreach (var item in pending)
+        {
+            if (reason is { } end) item.Notice?.Finish(end);
+            item.Complete(shown: false);
+        }
         pending.Clear();
         Previewed = null;
     }

@@ -29,4 +29,19 @@ public interface IAlertChannels
     void PopUp(Alert alert, bool sound, Action<bool> completed);
     /// <summary>Windows' notification centre; <paramref name="banner"/> lets Windows show it on the screen too.</summary>
     void Notify(Alert alert, bool banner);
+
+    void PopUp(Alert alert, bool sound, Action<bool> completed, IAlertDeliveryNotice? notice) => PopUp(alert, sound, completed);
+    bool Notify(Alert alert, bool banner, IAlertDeliveryNotice? notice)
+    {
+        Notify(alert, banner);
+        return false;
+    }
+}
+
+/// <summary>An optional observer of a single alert's channel results.</summary>
+public interface IAlertDeliveryNotice
+{
+    Guid Id { get; }
+    void Windows(bool accepted);
+    void Phone(bool accepted);
 }

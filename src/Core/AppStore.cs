@@ -66,6 +66,8 @@ public sealed partial class AppStore : IAccountList
     }
 
     public event Action? Changed;
+    /// <summary>Fresh numbers for one account are ready, even if they did not fire an alert.</summary>
+    public event Action<Guid>? AccountChecked;
     public Action<Seq<Alert>, Account>? OnAlerts { get; set; }
     /// <summary>A round of checks brought at least one account's numbers; once per round.</summary>
     public Action? OnChecked { get; set; }
@@ -285,6 +287,9 @@ public sealed partial class AppStore : IAccountList
         string.Equals(previous.LoginEmail, next.LoginEmail, StringComparison.OrdinalIgnoreCase);
 
     private long Version(Guid id) => accountVersions.GetValueOrDefault(id);
+
+    /// <summary>An in-memory identity for actions that must stay with the sign-in that offered them.</summary>
+    public long AlertLoginVersion(Guid id) => id == OpenRouter.AlertAccountId ? openRouterVersion : Version(id);
 
     private Task TrackAccountSave(Task saving)
     {
@@ -592,6 +597,7 @@ public sealed partial class AppStore : IAccountList
             SetState(id, display);
             var alerts = alertEngine.Evaluate(account, display, clock.GetUtcNow());
             Announce(alerts, account);
+            if (resolved is AccountState.Ok) NotifyAccountChecked(id);
         }
         if (samples.Count > 0) _ = BestEffort(files.Enqueue(() => usageHistory.Append(samples)));
         if (countedCheck || !accepted) return;
@@ -610,6 +616,12 @@ public sealed partial class AppStore : IAccountList
         AnthropicSpend is not AnthropicSpendState.Failed &&
         Accounts.Count > 0 && Accounts.All(a => States.GetValueOrDefault(a.Id) is AccountState.Ok { Snapshot: var s } &&
             s.WorstPercent < Settings.Thresholds.Warning && s.WorstSeverity == Severity.Normal);
+
+    private void NotifyAccountChecked(Guid id)
+    {
+        try { AccountChecked?.Invoke(id); }
+        catch (Exception ex) { OnFault?.Invoke(ex); }
+    }
 
     private void Announce(Seq<Alert> alerts, Account account)
     {

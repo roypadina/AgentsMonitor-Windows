@@ -74,7 +74,7 @@ public static class CopyForAgent
             """).ReplaceLineEndings("\n");
     }
 
-    private static string SafeKeyName(OpenRouterKeyConfig? key)
+    public static string SafeKeyName(OpenRouterKeyConfig? key)
     {
         if ((key?.Nickname ?? key?.LastName) is not { } original) return "key";
         var name = AgentPromptText.WithoutSecrets(original);

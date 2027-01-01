@@ -22,6 +22,7 @@ internal sealed class KitParts : IDisposable
     private readonly UpdateWindow updateWindow;
     private readonly DispatcherTimer quarter = new() { Interval = TimeSpan.FromMinutes(15) };
     private readonly DispatcherTimer calm = new() { Interval = TimeSpan.FromSeconds(10) };
+    private IDisposable? updateHistory;
     private bool begun;
     private DateTimeOffset? plannedCard;
 
@@ -63,6 +64,7 @@ internal sealed class KitParts : IDisposable
         // The setup's news first: a version that failed must not install itself again.
         if (outcome is not null) await Updater.ApplyOutcome(outcome);
         if (shell.IsEnding) return;
+        updateHistory = NoticeUpdates.Record(shell.Notices.History, Updater);
         Updater.Start();
         Usage.Start(shell.Clock.GetUtcNow());
         Guide.Start(ranBefore, silent);
@@ -148,6 +150,7 @@ internal sealed class KitParts : IDisposable
         if (begun) Cards.Close();
         Guide.Dispose();
         updateWindow.Dispose();
+        updateHistory?.Dispose();
         Updater.Dispose();
         Usage.Stop();
     }

@@ -12,6 +12,8 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Core/Core.csproj" />
     <ProjectReference Include="../Support/Support.csproj" />
+    <ProjectReference Include="../../external/PadinaDesignSystem/windows/PadinaKit.History/PadinaKit.History.csproj" />
+    <Compile Include="../../src/App/Popups/MonitorNotices.cs" Link="Kit/MonitorNotices.cs" />
     <!-- The popup queue has no Windows dependencies. -->
     <Compile Include="../../src/App/Popups/PopupQueue.cs" Link="Kit/PopupQueue.cs" />
     <Compile Include="../../src/App/Popups/PopupStyle.cs" Link="Kit/PopupStyle.cs" />

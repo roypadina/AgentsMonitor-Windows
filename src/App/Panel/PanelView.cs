@@ -93,6 +93,7 @@ internal sealed class PanelView : ContentControl
         var header = new PDHeader(words.Sentence, counts, words.Status, words.Problem, shell.Refresh,
             words.Problem ? "Try again (Ctrl+R)" : "Refresh (Ctrl+R)", () =>
             [
+                new(NotificationHistory.Title, shell.OpenNotificationHistory, NotificationHistory.Shortcut),
                 new("Settings…", () => shell.OpenSettings(), "Ctrl+,"), new("About", shell.About), null,
                 new("Report a Bug…", shell.ReportBug), new("Request a Feature…", shell.RequestFeature),
                 new("Support on Ko-fi ☕", shell.Support), null, new("Quit", shell.Quit, "Ctrl+Q")
@@ -108,7 +109,7 @@ internal sealed class PanelView : ContentControl
             if (layout.Children.OfType<PDButton>().SingleOrDefault() is { } menu)
             {
                 menu.TabIndex = 1;
-                menu.Named("More: Settings, About, Report a Bug, Request a Feature, Support, Quit").Tip("Settings, About, Report a Bug, Request a Feature, Support, Quit");
+                menu.Named("More: Notification History, Settings, About, Report a Bug, Request a Feature, Support, Quit").Tip("Notification History, Settings, About, Report a Bug, Request a Feature, Support, Quit");
             }
         }
         return header;

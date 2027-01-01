@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   windows:
-    uses: roypadina/PadinaDesignSystem/.github/workflows/windows-app.yml@50a1533172193173754c1a80835b3fc1772a78e6
+    uses: roypadina/PadinaDesignSystem/.github/workflows/windows-app.yml@4f5cb37555ba882aeb54ba66c05255e969822bb2
     with:
       tests: dotnet test --project tests/Windows --filter-class 'AgentsMonitor.Tests.SetupTests'
       publish: ./publish.ps1

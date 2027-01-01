@@ -81,6 +81,46 @@ internal static class GuideSamples
         return Fit(toast);
     }
 
+    internal static FrameworkElement NotificationHistory()
+    {
+        var (page, _) = HistorySample();
+        (page.Width, page.Height) = (510, 560);
+        return Fit(page);
+    }
+
+    internal static (NoticeHistoryPage Page, NoticeFeed Feed) HistorySample(bool empty = false)
+    {
+        var now = new DateTimeOffset(DateTime.Today.AddHours(12));
+        var history = new NoticeHistory(null);
+        var missed = Guid.NewGuid();
+        if (!empty)
+        {
+            Add(Guid.NewGuid(), "spend", "OpenRouter — all keys", "$14.20 spent today · over $12.00", 8,
+                NoticeWhat.Snoozed, NoticeWho.You, until: now.AddHours(1));
+            Add(missed, "limit", "Claude — Session", "82% used", 15, NoticeWhat.TimedOut, NoticeWho.App);
+            Add(Guid.NewGuid(), "limit", "Codex — Week", "95% used", 23, NoticeWhat.Acted, NoticeWho.You, "copied");
+            Add(Guid.NewGuid(), "balance", "OpenRouter — balance", "$8.70 left · below $10.00", 34,
+                NoticeWhat.PhoneSent, NoticeWho.App, banner: true);
+        }
+        var feed = new NoticeFeed(history);
+        if (!empty) feed.OpenId = missed;
+        var page = AgentsMonitor.App.NotificationHistory.Page(feed, () => 7, entry => entry.Id == missed
+            ? new([new("copy", PopupCopy.Label, () => { }, PDGlyph.Copy, PopupCopy.Tip, Prominent: true)]) : new());
+        return (page, feed);
+
+        void Add(Guid id, string kind, string title, string place, int minutesAgo, string what, string who,
+            string? code = null, DateTimeOffset? until = null, bool banner = false)
+        {
+            var at = now.AddMinutes(-minutesAgo);
+            history.Begin(new()
+            {
+                Id = id, Kind = kind, Title = title, Place = place,
+                Steps = [new(at, NoticeWhat.Shown, NoticeWho.App, banner ? "banner" : null),
+                         new(at.AddSeconds(8), what, who, code, Until: until)]
+            });
+        }
+    }
+
     internal static PDButton SampleSnooze() => PopupStyles.SnoozeButton(_ => { }, (_, _) => { });
 
     internal static FrameworkElement UpdateNotices()

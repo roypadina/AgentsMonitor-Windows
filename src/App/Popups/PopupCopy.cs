@@ -10,18 +10,22 @@ namespace AgentsMonitor.App;
 internal static class PopupCopy
 {
     internal const string Label = "Copy for Agent";
-    private const string Tip = "Copy a prompt for an agent session that is already running";
+    internal const string Tip = "Copy a prompt for an agent session that is already running";
     private const string Copied = "Copied. Paste it into an agent's session.";
 
     internal static Action? Offer(Alert alert, DateTimeOffset shownAt, TimeProvider clock,
-        Func<Alert, DateTimeOffset, DateTimeOffset, string?> prompt, Action<string> clipboard)
+        Func<Alert, DateTimeOffset, DateTimeOffset, string?> prompt, Action<string> clipboard, Action? copied = null)
     {
         if (!CopyForAgent.Offers(alert)) return null;
-        return () =>
-        {
-            if (prompt(alert, shownAt, clock.GetUtcNow()) is { } text) clipboard(text);
-        };
+        return OfferPrompt(() => prompt(alert, shownAt, clock.GetUtcNow()), clipboard, copied);
     }
+
+    internal static Action OfferPrompt(Func<string?> prompt, Action<string> clipboard, Action? copied) => () =>
+    {
+        if (prompt() is not { } text) return;
+        clipboard(text);
+        copied?.Invoke();
+    };
 
     internal static PDButton Button(Action copy)
     {

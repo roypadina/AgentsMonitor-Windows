@@ -31,6 +31,8 @@ internal sealed class Shell : IAlertChannels
     private bool ready;
     private Task? ending;
     private readonly List<Task> unfinished = [];
+    private DispatcherTimer? noticeTrim;
+    private NotificationHistory? historyView;
 
     public Shell(Backend backend, Log log, bool preview = false)
     {
@@ -39,6 +41,9 @@ internal sealed class Shell : IAlertChannels
         Alerts = new(() => Store.Settings, this, backend.Ntfy, e => log.Error("alert", e));
         StartWithWindows = new(keys: StartOptions.SignInNames(backend.Home, names));
         Popups = new(Store, this);
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        Notices = new(preview ? null : Path.Combine(backend.Home.Data, MonitorNotices.FileName), Clock,
+            action => dispatcher.BeginInvoke(action), Store);
         Kit = new(this, preview);
     }
 
@@ -48,6 +53,7 @@ internal sealed class Shell : IAlertChannels
     /// <summary>The time for every countdown on the screen.</summary>
     public TimeProvider Clock => Backend.Clock;
     public Popups Popups { get; }
+    internal MonitorNotices Notices { get; }
     /// <summary>Updates, guide, reports, cards and usage data.</summary>
     public KitParts Kit { get; }
     /// <summary>The panel or a window of ours is on the screen: nothing opens by itself now.</summary>
@@ -71,10 +77,15 @@ internal sealed class Shell : IAlertChannels
         Store.OnAlerts = (alerts, account) =>
         {
             var allowed = alerts.Where(Store.Settings.Allows).ToSeq();
-            if (allowed.Count > 0) Kit.Alerted(Alerts.Deliver(allowed, account, out var desktop, out var phone), desktop, phone);
+            if (allowed.Count == 0) return;
+            StartNoticeHistory();
+            var privacy = NoticePrivacy.Capture(Store);
+            Kit.Alerted(Alerts.Deliver(allowed, account, out var desktop, out var phone,
+                alert => Notices.Watch(alert, privacy)), desktop, phone);
         };
         Notifications.Clicked += OpenPanel;
         Store.OnChecked = Kit.Checked;
+        Store.AccountChecked += Notices.AccountChecked;
         Store.OnFault = e => log.Error("store", e);
         Store.OnBlocked = () => MessageBox.Show($"Agents Monitor can't read its saved accounts yet. Another program may be using the files, or the disk is full:\n\n{Backend.Home.Data}\n\nIt goes on trying.",
             names.AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -89,6 +100,7 @@ internal sealed class Shell : IAlertChannels
         Store.CommandState = commandHost.Snapshot;
         await Store.Start();
         if (IsEnding) return;
+        StartNoticeHistory();
         var dispatcher = Dispatcher.CurrentDispatcher;
         Attempt("command channel", () => commands = new(Backend.Home, call => dispatcher.InvokeAsync(() => RunCommand(commandHost, call)).Task.Unwrap()));
 #if !DEBUG
@@ -103,6 +115,44 @@ internal sealed class Shell : IAlertChannels
         if (!silent) _ = Dispatcher.CurrentDispatcher.BeginInvoke(() => ShowWelcome());
         if (whenReady is { } wanted) _ = Dispatcher.CurrentDispatcher.BeginInvoke(() => WhenReady(wanted));
         whenReady = null;
+    }
+
+    internal int NoticeDays => MonitorNotices.Days(Kept(MonitorNotices.DaysKey));
+
+    internal void OpenNotificationHistory()
+    {
+        if (Ready(OpenNotificationHistory)) (historyView ??= new(this)).Open();
+    }
+
+    internal PadinaKit.NoticeDaysSetting NoticeRetention() =>
+        new(NoticeDays, (days, now) => Task.FromResult(Notices.History.Count(days, now)), ApplyNoticeDays);
+
+    private async Task<string?> ApplyNoticeDays(int days, DateTimeOffset now)
+    {
+        try { Notices.History.Trim(days, now); }
+        catch (PadinaKit.NoticeHistoryException e) { return $"Could not trim the notification history. {e.Message}"; }
+        return await Application.Current.Dispatcher.InvokeAsync(async () =>
+        {
+            var before = Kept(MonitorNotices.DaysKey);
+            if (!SetKept(MonitorNotices.DaysKey, days)) return null;
+            try { await Store.Save(); }
+            catch (Exception)
+            {
+                SetKept(MonitorNotices.DaysKey, before?.DeepClone());
+                return "Could not save how long notification history is kept.";
+            }
+            historyView?.DaysChanged();
+            return null;
+        }).Task.Unwrap();
+    }
+
+    private void StartNoticeHistory()
+    {
+        if (noticeTrim is not null) return;
+        Notices.Start(NoticeDays);
+        noticeTrim = new(DispatcherPriority.Background) { Interval = TimeSpan.FromDays(1) };
+        noticeTrim.Tick += (_, _) => Notices.Trim(NoticeDays);
+        noticeTrim.Start();
     }
 
     private async Task<CommandAnswer> RunCommand(AppStore.StoreCommandHost host, CommandCall call)
@@ -199,6 +249,7 @@ internal sealed class Shell : IAlertChannels
         await Watch("command channel", joined);
         Backend.EndSignIns();
         ClosePanel();
+        noticeTrim?.Stop();
         Popups.CloseAll();
         Kit.Dispose();
         settings?.Close();
@@ -211,6 +262,9 @@ internal sealed class Shell : IAlertChannels
         await Watch("quit", Backend.Stop());
         notifications?.Dispose();
         Backend.Dispose();
+        // A send that already finished may still have its result posted to this dispatcher.
+        await Dispatcher.Yield(DispatcherPriority.Normal);
+        await Notices.Flush(TimeSpan.FromMilliseconds(250), PopupEnd.Quit);
     }
 
     // What the screens call
@@ -289,18 +343,30 @@ internal sealed class Shell : IAlertChannels
 
     public void Keep(string key, JsonNode? value)
     {
-        if (JsonNode.DeepEquals(Kept(key), value)) return;
+        if (SetKept(key, value)) _ = Watch("save", Store.Save());
+    }
+
+    private bool SetKept(string key, JsonNode? value)
+    {
+        if (JsonNode.DeepEquals(Kept(key), value)) return false;
         var all = JsonNode.Parse(Store.App.GetRawText())!.AsObject();
         all[key] = value;
         Store.App = JsonSerializer.SerializeToElement(all);
-        _ = Watch("save", Store.Save());
+        return true;
     }
 
-    /// <summary>Ctrl+R, Ctrl+Comma and Ctrl+Q, as in the Mac's panel and menu.</summary>
+    /// <summary>Shared shortcuts and the panel's notification history shortcut.</summary>
     public void Shortcuts(Window window) => window.PreviewKeyDown += (_, e) =>
     {
         if (Keyboard.Modifiers != ModifierKeys.Control) return;
-        Action? run = e.Key switch { Key.R => Refresh, Key.OemComma => () => OpenSettings(), Key.Q => Quit, _ => null };
+        Action? run = e.Key switch
+        {
+            Key.R => Refresh,
+            Key.OemComma => () => OpenSettings(),
+            Key.Q => Quit,
+            Key.H when window is PDPanelWindow => OpenNotificationHistory,
+            _ => null,
+        };
         if (run is null) return;
         e.Handled = true;
         run();
@@ -310,6 +376,10 @@ internal sealed class Shell : IAlertChannels
 
     void IAlertChannels.PopUp(Alert alert, bool sound, Action<bool> completed) => Popups.PopUp(alert, sound, completed);
     void IAlertChannels.Notify(Alert alert, bool banner) => Notifications.Show(alert, banner);
+    void IAlertChannels.PopUp(Alert alert, bool sound, Action<bool> completed, IAlertDeliveryNotice? notice) =>
+        Popups.PopUp(alert, sound, completed, notice as MonitorNotices.AlertNotice);
+    bool IAlertChannels.Notify(Alert alert, bool banner, IAlertDeliveryNotice? notice) =>
+        Notifications.Show(alert, banner, notice?.Id);
 
     // Panel
 

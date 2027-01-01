@@ -235,6 +235,7 @@ public sealed partial class AppStore
         var alerts = alertEngine.EvaluateSpendRules(SpendRules, snapshot, id => names.GetValueOrDefault(id, "OpenRouter key"),
             (id, window) => RollingSpent(id, window, now), now);
         Announce(alerts, OpenRouterAccount);
+        NotifyAccountChecked(OpenRouter.AlertAccountId);
     }
 
     private void SetOpenRouterState(OpenRouterState state)

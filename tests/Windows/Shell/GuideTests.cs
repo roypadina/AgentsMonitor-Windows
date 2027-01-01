@@ -28,7 +28,7 @@ public sealed class GuideTests
             Assert.False(string.IsNullOrWhiteSpace(page.Title));
             Assert.False(string.IsNullOrWhiteSpace(page.Text));
             Assert.False(string.IsNullOrWhiteSpace(page.Picture));
-            Assert.Equal("1.0", page.Introduced);
+            Assert.Equal(page.Id == "notification-history" ? "NEXT" : "1.0", page.Introduced);
             if (page.Id == "alert-style")
             {
                 Assert.Equal("NEXT", page.Updated);
@@ -125,7 +125,7 @@ public sealed class GuideTests
                 return Regex.Matches(File.ReadAllText(path), "GuidePage\\(tour: \"([^\"]+)\"")
                     .Select(match => match.Groups[1].Value).ToArray();
         }
-        return ["menu-bar", "popover", "graphs", "alerts", "alert-style", "accounts", "account-file", "api-spend", "menu"];
+        return ["menu-bar", "popover", "graphs", "alerts", "alert-style", "notification-history", "accounts", "account-file", "api-spend", "menu"];
     }
 
     private sealed class Requests : EventListener

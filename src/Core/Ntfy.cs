@@ -121,9 +121,13 @@ public sealed class NtfySender(ISecretStore secrets, TimeProvider time, HttpMess
 
     public void Dispose() => http.Dispose();
 
-    public Task Send(Alert alert, string server, string topic)
+    public Task Send(Alert alert, string server, string topic, Action<bool>? result = null)
     {
-        if (!Uri.TryCreate(server, UriKind.RelativeOrAbsolute, out var url)) return Task.CompletedTask;
+        if (!Uri.TryCreate(server, UriKind.RelativeOrAbsolute, out var url))
+        {
+            Report(false);
+            return Task.CompletedTask;
+        }
 
         var eventId = Ntfy.EventId(time.GetLocalNow(), (ushort)Random.Shared.Next(1 << 16));
         var message = Ntfy.Body(alert.Body, Ntfy.Flow(alert.Key), eventId, Ntfy.ShortHost(Environment.MachineName));
@@ -132,13 +136,19 @@ public sealed class NtfySender(ISecretStore secrets, TimeProvider time, HttpMess
 
         var sending = Task.Run(async () =>
         {
-            var token = Ntfy.ReadSecret(secrets, Ntfy.Secret.Token);
-            var fallback = Ntfy.ReadSecret(secrets, Ntfy.Secret.FallbackUrl);
-            var status = Ntfy.IsServer(url) ? await Post(url, topic) : null;
-            if (fallback is not null && Ntfy.ShouldFallback(status, true) && Ntfy.SplitTopicUrl(fallback) is { } other)
-                await Post(other.Server, other.Topic);
+            var accepted = false;
+            try
+            {
+                var token = Ntfy.ReadSecret(secrets, Ntfy.Secret.Token);
+                var fallback = Ntfy.ReadSecret(secrets, Ntfy.Secret.FallbackUrl);
+                var status = Ntfy.IsServer(url) ? await Post(url, topic, token) : null;
+                if (fallback is not null && Ntfy.ShouldFallback(status, true) && Ntfy.SplitTopicUrl(fallback) is { } other)
+                    status = await Post(other.Server, other.Topic, token);
+                accepted = status is >= 200 and < 300;
+            }
+            finally { Report(accepted); }
 
-            async Task<int?> Post(Uri target, string targetTopic)
+            async Task<int?> Post(Uri target, string targetTopic, string? token)
             {
                 using var request = new HttpRequestMessage(HttpMethod.Post, target);
                 request.Content = JsonContent.Create(new
@@ -163,5 +173,11 @@ public sealed class NtfySender(ISecretStore secrets, TimeProvider time, HttpMess
         lock (gate) underWay.Add(sending);
         _ = sending.ContinueWith(t => { lock (gate) underWay.Remove(t); }, TaskScheduler.Default);
         return sending;
+
+        void Report(bool accepted)
+        {
+            try { result?.Invoke(accepted); }
+            catch (Exception) { }  // The observer cannot fail the send or its shutdown task.
+        }
     }
 }

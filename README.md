@@ -30,6 +30,7 @@ The uninstaller asks whether to delete your settings and history too.
 - Limit and spend alerts can use Windows notifications, on-screen pop-ups with sound, or optional [ntfy](https://ntfy.sh) pushes.
 - Drag an alert pop-up to move it, or choose **Snooze** to see it later if the alert still applies.
 - Use **Copy for Agent** on an alert pop-up to paste the alert and read-only commands into an agent session you already have open.
+- Open **Notification History** (Ctrl+H) from the panel’s More menu or the tray icon’s right-click menu. Expand an entry to see when it appeared, whether you snoozed or closed it, and whether the phone send succeeded.
 - Settings lets you choose which accounts appear in the tray and panel, change their order, and set **Start with Windows**. In the panel, use **Ctrl+R** to refresh, **Ctrl+,** for Settings, or **Ctrl+Q** to quit.
 - The Welcome Guide helps you get started. Open **Agents Monitor Guide** in Settings for a tour or use **About** to report a bug or request a feature.
 
@@ -123,6 +124,10 @@ name. See the [porting notes](PORTING.md#other-than-on-the-mac).
   Codex usage requests go to `chatgpt.com` and OpenRouter requests go to `openrouter.ai`.
   When you enable ntfy, the app sends alert text and a short PC name to your configured
   server and topic, with an optional fallback.
+- **Notification history stays on this PC.** The alert title, usage or spend line, and what happened to it live in
+  `%LOCALAPPDATA%\AgentsMonitor\notices.jsonl`. It excludes keys, tokens, ntfy topics, error text, and email
+  addresses that don't appear in the alert. Choose 1–365 days in Settings › General, or clear the list in
+  Notification History. Neither the history nor its retention setting is included in usage reports.
 - **Local files.** Under `%LOCALAPPDATA%\AgentsMonitor`, the app keeps settings and account
   details in `state.json`, alert state in `alerts.json`, usage and OpenRouter history in
   `history.jsonl` and `openrouter-history.jsonl`, and cached Claude usage replies in `cache`.

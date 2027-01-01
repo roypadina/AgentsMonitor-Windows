@@ -74,9 +74,9 @@ public sealed class NotificationCentre : IDisposable
     /// Replaces the older one of the same account and limit. <paramref name="banner"/>: Windows shows it on the screen, with its sound; else it goes
     /// silently into the notification centre. false: Windows took nothing.
     /// </summary>
-    public bool Show(Alert alert, bool banner)
+    public bool Show(Alert alert, bool banner, Guid? noticeId = null)
     {
-        var id = Guid.NewGuid().ToString("N");
+        var id = (noticeId ?? Guid.NewGuid()).ToString("N");
         var (tag, group) = Place(alert);
         try
         {

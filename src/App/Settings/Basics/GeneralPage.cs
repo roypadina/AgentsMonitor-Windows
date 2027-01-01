@@ -57,6 +57,7 @@ internal static class GeneralPage
                     Caption(!shell.Backend.Home.MadeUp && UserPath.Found()
                         ? "agents-monitor is available on your PATH."
                         : "agents-monitor was not found on your PATH.")))),
+            NotificationHistory.RetentionGroup(shell.NoticeRetention()),
             PadinaKit.UpdateSettings.Group(shell.Kit.Updater),
             PadinaKit.UsageSettings.Group(shell.Kit.Usage, Never));
     }

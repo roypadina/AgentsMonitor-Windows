@@ -8,7 +8,7 @@ namespace AgentsMonitor.Tests;
 
 public sealed class GuidePictures
 {
-    public static TheoryData<string> Ids => new(GuidePages.Tour.Concat(GuidePages.News).Select(page => page.Id));
+    public static TheoryData<string> Ids => new(GuidePages.Tour.Concat(GuidePages.News).Select(page => page.Id).Distinct(StringComparer.Ordinal));
 
     /// <summary>The whole page as the user sees it: the text has to fit too.</summary>
     [Theory]
