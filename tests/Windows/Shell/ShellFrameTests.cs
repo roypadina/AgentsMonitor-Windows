@@ -31,7 +31,7 @@ public sealed class ShellFrameTests
         using var scene = Scenes.Load();
         var menu = StatusTray.Menu(scene.Shell);
         Assert.Equal(["Check for Updates…", null, "Notification History", "Settings…", "About Agents Monitor", "Report a Bug…", "Request a Feature…", "Support on Ko-fi ☕",
-            "Agents Monitor Guide", null, "Quit Agents Monitor"], menu.Select(e => e?.Title));
+            "Agents Monitor Guide", "What's New in Agents Monitor", null, "Quit Agents Monitor"], menu.Select(e => e?.Title));
         Assert.False(menu[0]!.Enabled);  // a build from source has no update feed
         Assert.All(menu.Skip(1), e => Assert.True(e is null or { Enabled: true, Run: not null }));
     });

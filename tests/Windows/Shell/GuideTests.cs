@@ -28,10 +28,10 @@ public sealed class GuideTests
             Assert.False(string.IsNullOrWhiteSpace(page.Title));
             Assert.False(string.IsNullOrWhiteSpace(page.Text));
             Assert.False(string.IsNullOrWhiteSpace(page.Picture));
-            Assert.Equal(page.Id == "notification-history" ? "NEXT" : "1.0", page.Introduced);
+            Assert.Equal(page.Id == "notification-history" ? "1.28.0" : "1.0", page.Introduced);
             if (page.Id == "alert-style")
             {
-                Assert.Equal("NEXT", page.Updated);
+                Assert.Equal("1.28.0", page.Updated);
                 Assert.Equal("Drag alerts to move them, or choose Snooze.", page.Changed);
             }
             else
@@ -48,7 +48,7 @@ public sealed class GuideTests
     {
         Assert.InRange(GuidePages.News.Count, 1, 12);
         var page = Assert.Single(GuidePages.News, page => page.Id == "copy-for-agent");
-        Assert.Equal("NEXT", page.Introduced);
+        Assert.Equal("1.28.0", page.Introduced);
         Assert.Contains(GuidePages.Tour, tour => tour.Id == page.ShowInGuide);
     }
 
@@ -57,7 +57,7 @@ public sealed class GuideTests
     {
         Assert.Empty(GuideRules.Check(GuidePages.Tour, GuidePages.News));
         var page = Assert.Single(GuidePages.News, page => page.Id == "update-notices");
-        Assert.Equal("NEXT", page.Introduced);
+        Assert.Equal("1.28.0", page.Introduced);
         Assert.Contains("Settings › General", page.Text, StringComparison.Ordinal);
         var changelog = KitParts.ReadChangelog();
         Assert.Contains("## [Unreleased]", changelog, StringComparison.Ordinal);

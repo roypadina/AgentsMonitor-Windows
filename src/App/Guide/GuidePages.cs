@@ -23,11 +23,11 @@ internal static class GuidePages
         Page("alert-style", "Choose how alerts look",
             "Settings › Alert Style picks how warnings and critical alerts look. Point at an alert to keep it open, drag it to move it, or choose Snooze to see it later if the limit still applies. Copy for Agent is beside Snooze.",
             "A warning Meter and a critical Meter beside Settings › Alert Style.", GuideSamples.AlertStyles) with
-            { Updated = "NEXT", Changed = "Drag alerts to move them, or choose Snooze." },
+            { Updated = "1.28.0", Changed = "Drag alerts to move them, or choose Snooze." },
         Page("notification-history", "See what happened to alerts",
             "Open Notification History (Ctrl+H) from the panel’s More menu or by right-clicking the tray icon. Expand a row for its timeline. In Settings › General you can choose how long to keep it.",
             "Notification History with missed, snoozed, handled and phone alerts.", GuideSamples.NotificationHistory) with
-            { Introduced = "NEXT" },
+            { Introduced = "1.28.0" },
         Page("accounts", "Your accounts are found for you",
             "Claude Code and Codex logins on this PC are added by themselves. In Settings › Accounts, + › “Claude Account…” lists your other Claude Code profiles. Rename an account, or choose where it shows with Show in.",
             "The accounts list in Settings with one account selected and its Show in setting.", GuideSamples.Accounts),
@@ -46,21 +46,21 @@ internal static class GuidePages
     [
         new()
         {
-            Id = "update-notices", Introduced = "NEXT", Title = "Updates and alerts on your terms",
+            Id = "update-notices", Introduced = "1.28.0", Title = "Updates and alerts on your terms",
             Text = "Choose when to hear about new versions in Settings › General. Drag alerts to move them or choose Snooze to see them later if they still apply.",
             Picture = "The Updates settings with Once a week selected and an update ready.",
             Art = GuideSamples.UpdateNotices, ShowInGuide = "alert-style",
         },
         new()
         {
-            Id = "copy-for-agent", Introduced = "NEXT", Title = "Copy for Agent",
+            Id = "copy-for-agent", Introduced = "1.28.0", Title = "Copy for Agent",
             Text = "Click Copy for Agent, then paste into an agent session you already have open. The prompt holds the alert and how the agent can read more, and copying changes nothing. In a group, open the row first.",
             Picture = "A warning Meter with the Copy for Agent button.",
             Art = GuideSamples.CopyForAgent, ShowInGuide = "alert-style",
         },
         new()
         {
-            Id = "notification-history", Introduced = "NEXT", Title = "Notification History",
+            Id = "notification-history", Introduced = "1.28.0", Title = "Notification History",
             Text = "See what you missed, what you snoozed and which alerts were sent to your phone. Open Notification History with Ctrl+H. It starts with this update and stays on this PC.",
             Picture = "Notification History with missed, snoozed, handled and phone alerts.",
             Art = GuideSamples.NotificationHistory, ShowInGuide = "notification-history",
