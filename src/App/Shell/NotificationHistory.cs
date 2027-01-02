@@ -73,8 +73,7 @@ internal sealed class NotificationHistory(Shell shell)
             Words = step => MonitorNotices.Words(step) ?? NoticeUpdates.Words(step),
             Icon = kind => kind switch
             {
-                "spend" => ("\uE8C7", PDMark.Circle), // Payment card
-                "balance" => ("\uEAFD", PDMark.Circle), // Money
+                "spend" or "balance" => ("\uE8C7", PDMark.Circle), // Payment card
                 _ => NoticeUpdates.Icon(kind),
             },
         }, days);
